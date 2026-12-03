@@ -738,3 +738,17 @@ level word left out. Open points:
 - Whether the searches return practitioner and manager postings on
   LinkedIn is for the user to judge at gate G2h.1: no agent opens LinkedIn
   (the PRD forbids it).
+
+### Phase 2i: G2i.1, the dev environment (2026-12-03)
+
+PR #11 (`phase-2i` → `dev`) merged with a merge commit (`d61c0a8`). From a
+terminal with no Vercel login, `curl` on `/enter` got a 302 to
+`vercel.com/sso-api` both on `climate-job-search-dev.vercel.app` and on
+PR #11's preview URL, and production's `/enter` carried no "Test version"
+(decisions.md 2026-12-03-default-3: dev stays behind Vercel's login). In
+the user's browser, logged in to Vercel: the dev gate showed "Test
+version", the dev code entered, a production code was refused, and one
+"Find climate roles" run worked and added its rows to dev's `llm_usage`,
+not production's. The dev Supabase project (`eblogjltdvztzpbhikme`) has
+all four migrations and passed `check-rls` 35/35; the organisation is on
+Supabase Pro, so it is not paused when idle.
