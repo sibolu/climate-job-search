@@ -2,7 +2,8 @@
 
 The roadmap for the alpha: what is built, what is next, what is parked.
 [PRD.md](PRD.md) says why; [docs/technical-plan.md](docs/technical-plan.md)
-says how (architecture, the numbered decisions, what each gate verified).
+says how (architecture, the rules in force, what each gate verified); the
+decision history is [docs/decisions.md](docs/decisions.md), read rarely.
 Claude Code sessions execute phases by the rules in [AGENTS.md](AGENTS.md).
 
 Status legend: `[TODO]` `[IN PROGRESS]` `[DONE]` `[SKIPPED: reason]`
@@ -308,7 +309,7 @@ the researched data.
 | 2c.5 | Remaining areas in the approved format, one worker per area | Claude (Sonnet gathers, Opus reconciles) | Every area written up; link check passes | `[TODO]` |
 | 2c.6 | Verification against Climatebase jobs: check whether each posted job fits one of the researched roles, to catch what the datasets missed. The list is pre-filtered for fellows and not comprehensive, so it tests for gaps, not for coverage. **No worker fetches climatebase.org** (PRD hard constraint; it is a blocked domain). You supply a bounded list of titles and employers, kept in gitignored `userdata/` and never committed, seeded or cited. A role found only this way is sourced elsewhere before it enters the reference set. Appends the decision to `docs/technical-plan.md` §5 | **`YOU`** supply the list; Claude (Sonnet matches, Opus reviews the misses) | `docs/research/verification.md`: the share of jobs that fit a role, and each miss marked "add a role", "add a field" or "out of scope" | `[TODO]` |
 | 2c.7 | Synthesis: one consolidated reference set, the 2c.6 misses resolved, and a schema recommendation (occupation codes on roles, a companies table, or the current three files unchanged) | Claude (Fable) | `docs/research/synthesis.md` | `[TODO]` |
-| G2c.4 | Approve the reference set and decide the schema | **`YOU`** | Decision recorded in `docs/technical-plan.md` §5 | `[TODO]` |
+| G2c.4 | Approve the reference set and decide the schema | **`YOU`** | Decision recorded in `docs/decisions.md` | `[TODO]` |
 | 2c.8 | Implement the first round of research into `data/*.yaml` (and the schema, if it changes) | Claude (Opus) | `pnpm seed` and `pnpm db:check-rls` pass; `try:discover` cites only catalogue URLs | `[TODO]` |
 
 2c.8 is a fit for the `Workflow` tool (a deterministic fan-out with a
@@ -470,9 +471,8 @@ know who holds each code.
 - No new Supabase client: the app uses `anonClient().rpc(...)`;
   `serviceClient()` is used by `scripts/access-codes.ts` and
   `scripts/check-rls.ts` only.
-- Each step appends its own decision to `docs/technical-plan.md` §5 in the
-  same commit, under the next free number at that time (D67 if nothing else
-  has landed).
+- Each step appends its own decision to `docs/decisions.md` in the same
+  commit (D67–D71 were numbered; a later one takes a dated id).
 - Any user-facing string is checked against `docs/design-language.md`
   first.
 
@@ -557,7 +557,7 @@ changes.
 | 2g.1 | Arms beyond memory: `catalogue` from `data/*.yaml` (the 2c.8 output), `catalogue+codes` if 2c.7 adds occupation codes, and the plain-assistant arm from the old 3.2 recorded in the same JSONL shape | Claude (Opus) | Every arm runs over the corpus through the runner | `[TO SPEC]` |
 | 2g.2 | Comparison: step level for discovery, end to end for the loop, pairwise judging between arms on the same profile, cost and latency per arm | Claude (Opus) runs; Claude (Fable) writes the analysis | Report in `docs/eval-spec.md` results | `[TO SPEC]` |
 | 2g.3 | Prompt hill-climbing on the eval for the arm that ships, with a held-out split | Claude (Fable) | Scores on the held-out split recorded | `[TO SPEC]` |
-| G2g | Decide the data layer and prompts the app ships; record the decision in `docs/technical-plan.md` §5 | **`YOU`** | Decision recorded | `[TO SPEC]` |
+| G2g | Decide the data layer and prompts the app ships; record the decision in `docs/decisions.md` | **`YOU`** | Decision recorded | `[TO SPEC]` |
 
 ### Phase 2h — Roles as occupations `[IN PROGRESS]`
 

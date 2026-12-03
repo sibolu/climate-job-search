@@ -88,7 +88,9 @@ full command list, environment variables and repo conventions are in
 - [PLAN.md](PLAN.md): phases and status. The backlog is
   [docs/backlog.md](docs/backlog.md).
 - [docs/technical-plan.md](docs/technical-plan.md): architecture, the
-  numbered design decisions, and what each review gate verified.
+  rules in force, and what each review gate verified.
+- [docs/decisions.md](docs/decisions.md): the history of design decisions
+  and why each was made. Reference only.
 - [docs/data-flow.html](docs/data-flow.html): the data-flow diagrams (one box per API call).
 - [CLAUDE.md](CLAUDE.md) and [AGENTS.md](AGENTS.md): conventions and
   working rules for Claude Code sessions in this repo.

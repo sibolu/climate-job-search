@@ -21,10 +21,16 @@ agreement: how phases are run, who does what, and what each turn may cost.
   that needs the user (a browser run, a review session, a merge, accounts
   or secrets, an approval) is its own row with **`YOU`** in the Who column,
   gates included, and is mirrored in "Waiting on you" at the top.
-- [docs/technical-plan.md](docs/technical-plan.md): architecture, the
-  numbered decisions (`D1`…), and the verification log. A decision made
-  mid-phase is appended there in the same commit as the change; if it
-  affects contributors, CLAUDE.md is updated too.
+- [docs/technical-plan.md](docs/technical-plan.md): architecture, UI
+  shape, repo layout, risks, the rules in force that are stated nowhere
+  else (§5), and the verification log.
+- [docs/decisions.md](docs/decisions.md): the decision history, `D1`–`D76`
+  and then dated ids. **Reference, read rarely: no session reads it to
+  start work and no brief sends a worker to it.** A decision made
+  mid-phase is appended there in the same commit as the change, and in
+  that commit its rule is written where the work happens: CLAUDE.md for a
+  rule a module enforces, the technical plan for architecture and UI, the
+  phase in PLAN.md for something only that phase needs.
 - [docs/data-flow.html](docs/data-flow.html): the data-flow diagrams, one box
   per API call. Update it when a call, a profile-writing click, a data store
   or a source of ground truth is added or removed.
@@ -42,7 +48,7 @@ it. Everything else in this file applies to all three.
 | Checkout | the repo root | `../climate-job-search-frontend` | `../climate-job-search-backend` |
 | Branch | as today (a phase branch, or one named for the task) | `frontend/<topic>` | `backend/<topic>` |
 | `pnpm dev` | port 3000 | `pnpm dev -p 3001` | `pnpm dev -p 3002` |
-| Decision numbers | the next free number, skipping the two blocks | D80–D89 | D90–D99 |
+| Decision ids | `<date>-default-<n>` | `<date>-frontend-<n>` | `<date>-backend-<n>` |
 | Local database | may reset, with the warning below | never resets or migrates | resets and migrates |
 
 **What each scoped session owns.** It edits these and nothing else; tests
@@ -82,14 +88,14 @@ sit beside the file they cover and go with it.
   the next `<scope>/<topic>` branch in the same worktree.
 - **Shared documents are add-only.** In `PLAN.md`, add your own phase
   section, your own rows and your own bullets under "Waiting on you"; in
-  `docs/technical-plan.md`, your own decisions; in CLAUDE.md, only the
-  sections that describe files you own. Never edit, reorder or reflow
-  another session's text. Two sessions that both appended a decision
-  conflict on merge at the end of §5: keep both, in number order.
-- **Decision numbers come from your block**, so a number told to the user
-  never changes. When a block is used up, take the next ten free numbers
-  above every number used or reserved and update the table above in the
-  same commit.
+  CLAUDE.md and `docs/technical-plan.md`, only the parts that describe
+  files you own. Never edit, reorder or reflow another session's text.
+- **Decisions go in your own section of `docs/decisions.md`** under the
+  id `<date>-<agent>-<n>`, for example `2026-12-03-frontend-1`: the day,
+  your session type, and a count from 1 for that day. No session needs to
+  know what another has numbered. The rule the decision creates goes
+  where the work happens, in the same commit (see "Where things are
+  written down").
 - **One local Supabase stack serves every checkout** (fixed ports, one
   `project_id`). `pnpm db:reset` deletes the local access codes every
   checkout signs in with, so whoever runs it says so first, then issues a
@@ -126,7 +132,7 @@ and commits.
 2. Files it owns (it may not touch others) and the interfaces it must respect
    (`profile.ts`, `session.ts`, `llm.ts`, `reference.ts` signatures pasted in).
 3. The hard constraints from CLAUDE.md, verbatim.
-4. The relevant decisions from the technical plan, pasted in — do not send a
+4. The relevant rules and decisions, pasted in — do not send a
    worker to read PLAN.md or the technical plan.
 5. The turn budget: "this should take under 20 tool calls; if it will not,
    stop and report why."
@@ -180,8 +186,9 @@ turn, and a worker's cost grows with the square of how long it runs.
   failure.
 - **Never read a whole file.** No `cat file.ts`, no multi-file `cat -n a b c`,
   no `Read` without `offset`/`limit` on anything over ~200 lines. Use
-  `grep -n -C5` or `sed -n 'A,Bp'`. `profile.ts` is 49KB and
-  `docs/technical-plan.md` is 37KB; neither is ever read whole.
+  `grep -n -C5` or `sed -n 'A,Bp'`. `profile.ts` is 68KB,
+  `docs/decisions.md` 95KB and `docs/technical-plan.md` 47KB; none is ever
+  read whole.
 - **Verify once per step, filtered:**
   `pnpm test && pnpm lint && pnpm typecheck 2>&1 | tail -30`, then
   `pnpm build` once before the commit. Not after every edit.

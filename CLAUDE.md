@@ -8,10 +8,17 @@ environment, the hard constraints, and the rules each module enforces.
 
 - **Read PLAN.md first** for what is done and what is next; update step
   statuses there as work completes.
-- **Decisions are numbered `D<n>` in `docs/technical-plan.md` §5.** Code
-  comments cite them as `technical-plan.md D31`. Append a new decision there
-  in the same commit as the change; never renumber. Do not rely on Claude's
-  private memory for anything another contributor would need.
+- **Decisions are in `docs/decisions.md`, which is reference: do not read
+  it to start work.** What is in force is in this file, in
+  `docs/technical-plan.md` §1–§5 and in PLAN.md's open phases. `D1`–`D76`
+  are numbered and closed (`technical-plan.md D31` in a code comment means
+  entry 31 in `docs/decisions.md`, where that list now lives). A new
+  decision gets the id `<date>-<agent>-<n>` (`2026-12-03-frontend-1`; the
+  agent is the session type, AGENTS.md), is appended in that agent's
+  section in the same commit as the change, and its rule is written where
+  the work happens in that commit too. Cite it as
+  `decisions.md 2026-12-03-frontend-1`. Do not rely on Claude's private
+  memory for anything another contributor would need.
 - **Read `docs/design-language.md` before changing anything in
   `src/components/shell/` or any user-facing string.** It holds the copy and
   layout principles with the examples that produced them; add a principle in
@@ -23,8 +30,9 @@ environment, the hard constraints, and the rules each module enforces.
   or a source of ground truth is added or removed, or a prompt moves.
 - **Prompts** live as plain template strings in `src/lib/*.ts`, one module
   each, so they can be edited without touching React.
-- **Never read a whole file** (`profile.ts` is 49KB, `docs/technical-plan.md`
-  37KB): `grep -n -C5`, `sed -n 'A,Bp'`, or a ranged `Read`. The full budget
+- **Never read a whole file** (`profile.ts` is 68KB, `docs/decisions.md`
+  95KB, `docs/technical-plan.md` 47KB): `grep -n -C5`, `sed -n 'A,Bp'`, or a
+  ranged `Read`. The full budget
   rules are in AGENTS.md.
 
 ## Hard constraints (PRD.md — these bind every change)
@@ -49,7 +57,7 @@ environment, the hard constraints, and the rules each module enforces.
   no identity), and one running dollar total per access code
   (`access_codes.spent_usd`). Neither holds content or identity. An
   access-code row is a derived key, a cap, a total, a disabled flag and a
-  creation time (docs/technical-plan.md D67). Never log request bodies, the
+  creation time (docs/decisions.md D67). Never log request bodies, the
   passcode, an access code or its key.
 
 ## Commands
@@ -79,8 +87,8 @@ Node 24, pnpm 12 (pinned via `packageManager` in `package.json`).
 | `pnpm try:cards <resume.txt> [out.md]` | Stage 1.1 live: pasted text → experience cards; prints profile.md (the pasted text kept under `## Inputs`, D56), non-zero if a card lacks S/A/R or an area of expertise, or any expertise phrase runs over six words (D48) |
 | `pnpm try:discover <profile.md> [out.md] [--catalogue] [--interest=<area>[,<area>…]]` | Stage 1.4 live, no web (D44) → ranked fields and roles. By default memory mode, as the app runs it (D61): no reference tables read (the stack is still needed for the code's budget); non-zero if any field or role lacks a card citation, carries a `Ref` or a source, has a URL in its text, or a role title carries a level word (D48), ends in "Manager" or carries a focus after a comma or in brackets (D72, D74). `--catalogue` runs the evaluation's catalogue arm instead, reading the local Supabase stack; non-zero if any lacks a card citation, cites a URL the catalogue does not list, has a URL in its text (D66), or carries a level word, a title ending in "Manager" or a focus in its title. A cited card with no evidence line is a warning. `--interest` takes a comma-separated list of the six climate areas (`CLIMATE_AREAS`) and sets the picks the way the pills do (D54) |
 | `pnpm try:explore <profile.md> <fieldId> [out.md]` | Stage 2.2 live: field drill-down; non-zero if any blocked host was fetched or cited |
-| `pnpm try:queries <profile.md> [out.md] [--tick R1,R4] [--revise]` | Stage 2b.8 live: one LinkedIn query per selected role across all fields (technical-plan.md D47); non-zero unless every selected role has one live query naming it. `--tick` ticks those roles first, as the Roles screen would; `--revise` then revises from a scripted "bad fit" feedback |
-| `pnpm research:check-links [path…]` | Phase 2c: every URL in `docs/research/**/*.md` (or the paths given) is requested once; non-zero if one is on a blocked domain or does not resolve; 401/403/429 are reported as refused, not failed (technical-plan.md D59) |
+| `pnpm try:queries <profile.md> [out.md] [--tick R1,R4] [--revise]` | Stage 2b.8 live: one LinkedIn query per selected role across all fields (decisions.md D47); non-zero unless every selected role has one live query naming it. `--tick` ticks those roles first, as the Roles screen would; `--revise` then revises from a scripted "bad fit" feedback |
+| `pnpm research:check-links [path…]` | Phase 2c: every URL in `docs/research/**/*.md` (or the paths given) is requested once; non-zero if one is on a blocked domain or does not resolve; 401/403/429 are reported as refused, not failed (decisions.md D59) |
 
 `pnpm test`, `pnpm lint`, and `pnpm build` must all pass before a step is
 committed. `next typegen` runs first in `typecheck` because Next generates the
@@ -145,13 +153,13 @@ and must never be imported into a client component.
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | public | Publishable key: select-only on reference tables, insert-only on `llm_usage`, execute-only on the two access-code budget functions |
 | `SUPABASE_SECRET_KEY` | server-only | Scripts only (`pnpm seed`, `pnpm db:check-rls`, `pnpm smoke:llm`, `pnpm codes:*`); bypasses RLS |
 | `ACCESS_CODE` | server-only | Scripts only: the access code the `try:*` scripts and `smoke:llm` charge their calls to, read through `scripts/script-access-code.ts` (D71). Locally, one code from `pnpm codes:add --cap 5`, the same one you type at `/enter`. Never printed. There is no operator passcode: neither `OPERATOR_PASSCODE` nor `APP_PASSCODE` is read |
-| `APP_ENV` | server-only | `dev` wherever the dev branch is served: shows the "Test version" marker on the gate and in the nav, decided by `testVersionLabel` in `screens.ts` and read at build time by the server pages. Unset in production, where nothing is shown (technical-plan.md D75) |
+| `APP_ENV` | server-only | `dev` wherever the dev branch is served: shows the "Test version" marker on the gate and in the nav, decided by `testVersionLabel` in `screens.ts` and read at build time by the server pages. Unset in production, where nothing is shown (decisions.md D75) |
 
 ## Supabase: the reference collection, `llm_usage` and `access_codes`
 
 At run time the app writes `llm_usage` and calls the two access-code budget
 functions (read a code's budget, add a call's cost to it; docs/technical-plan.md
-D67); it reads no table directly: since docs/technical-plan.md D61 discovery
+D67); it reads no table directly: since docs/decisions.md D61 discovery
 works from the model's knowledge alone.
 The three reference tables, `pnpm seed` and `pnpm db:check-rls` stay, for the
 evaluation's catalogue arm (`pnpm try:discover --catalogue`); Phase 2c's
@@ -195,9 +203,9 @@ Supabase, ever. Concretely:
   completions, no resume or chat text, no identifiers. CHECK constraints keep
   it that way: `session_id` must be exactly the 32 hex chars `newSessionId()`
   produces and `step` must be one of the six `StepName` values, so neither
-  column can carry free text (docs/technical-plan.md D22).
+  column can carry free text (docs/decisions.md D22).
 - `access_codes` (migration `20261126090000_access_codes.sql`,
-  docs/technical-plan.md D67) has `code_key` (exactly 32 hex chars, CHECK),
+  docs/decisions.md D67) has `code_key` (exactly 32 hex chars, CHECK),
   `cap_usd`, `spent_usd`, `disabled` and `created_at`. No label, name or any
   free-text column, and no content or identity column may be added; who holds
   which code is known only to the operator. RLS is on with no policies and no
@@ -247,7 +255,7 @@ field-technician, video-media, education, supply-chain.
 
 `example_roles` holds **role profiles, never personal profiles**: what someone
 in the role does day to day, with no real individual described, named or
-linked (docs/technical-plan.md D6). No schema can check that — it is a review rule.
+linked (docs/decisions.md D6). No schema can check that — it is a review rule.
 
 ## LLM calls (`src/lib/llm.ts`)
 
@@ -278,7 +286,7 @@ const { value } = await llm().structured({ step: "cards", sessionId, system, mes
   `supabaseBudgetLedger()`, `budgetReadTimeoutMs` to `BUDGET_READ_TIMEOUT_MS`,
   5s); `llm()` is the memoized default for route handlers. Both are
   server-only and throw in the browser — `ANTHROPIC_API_KEY` is server-only.
-- **Per-code budget** (docs/technical-plan.md D69, D71): every call must
+- **Per-code budget** (docs/decisions.md D69, D71): every call must
   carry `codeKey` (set by `withCallContext`, never by a step module); a call
   without one throws `LlmBudgetError` `inactive` before any request. A call
   reads its budget once per logical call, after the
@@ -296,7 +304,7 @@ const { value } = await llm().structured({ step: "cards", sessionId, system, mes
   keep an organisation-level spend limit in the Claude Console as the
   backstop. `llm_usage` is untouched: no column added, no row linked to a
   code (D22).
-- **Model per step** (`MODEL_BY_STEP`, docs/technical-plan.md D2, D44, D52,
+- **Model per step** (`MODEL_BY_STEP`, docs/decisions.md D2, D44, D52,
   D62): `discover` runs on `claude-fable-5-2` (D62); the other five steps
   (`cards`, `elicit`, `explore`, `queries`, `revise`) run on
   `claude-opus-5-5` (D52). `ModelId` and `PRICE_PER_MTOK` carry all three
@@ -305,7 +313,7 @@ const { value } = await llm().structured({ step: "cards", sessionId, system, mes
   thinking are rejected by Opus 5.5 and Fable 5.2). `PRICE_PER_MTOK` is keyed by model id and `costUsd` prices each
   call by the model that ran; an unpriced id throws `LlmConfigError`. The
   usage row's `model` column records which model ran.
-- **Effort per step** (`EFFORT_BY_STEP`, docs/technical-plan.md D44, D52,
+- **Effort per step** (`EFFORT_BY_STEP`, docs/decisions.md D44, D52,
   D62): `explore` is `high`; every other step is `medium`. Effort is always
   sent explicitly: defaults differ by model (Sonnet 5.5 and Fable 5.2
   `high`, Opus 5.5 `medium`), so no default is relied on. Change the tables, not the call sites.
@@ -315,8 +323,8 @@ const { value } = await llm().structured({ step: "cards", sessionId, system, mes
   with `LlmTimeoutError`. A request's `signal` aborts it with
   `LlmCancelledError`; `runTurn` wraps every step's `Llm` with
   `withCallContext` (the signal and the code key), and the turn route fires it when the browser disconnects. An aborted call
-  still writes its usage row with the input it was billed (docs/technical-plan.md D45).
-- **Discovery has no web tools** (docs/technical-plan.md D44) **and, in the
+  still writes its usage row with the input it was billed (docs/decisions.md D45).
+- **Discovery has no web tools** (docs/decisions.md D44) **and, in the
   app, no catalogue** (D61): `turn.ts` calls `discoverFields` without
   `DiscoverOptions.catalogue`, so it runs `DISCOVER_SYSTEM_PROMPT_MEMORY` on
   the cards, skills and preferences alone. The memory schema has no `ref` and
@@ -327,10 +335,10 @@ const { value } = await llm().structured({ step: "cards", sessionId, system, mes
   URL from field and role text, with or without a scheme (D66).
 - **Structured outputs** send
   `output_config.format = zodOutputFormat(schema)` — pass the same zod schemas
-  the rest of the app uses (docs/technical-plan.md D12). The wrapper records usage and
+  the rest of the app uses (docs/decisions.md D12). The wrapper records usage and
   checks the stop reason first, then parses the final text block with the
   schema; a parse failure is `LlmOutputError` carrying issue paths only,
-  never model text (docs/technical-plan.md D18).
+  never model text (docs/decisions.md D18).
 - **Web tools**: `webTools()` is the only factory, and every call runs its
   tools through `assertToolsAllowed()`, which throws `LlmToolPolicyError` on
   any web tool that does not block all of `BLOCKED_DOMAINS`
@@ -338,7 +346,7 @@ const { value } = await llm().structured({ step: "cards", sessionId, system, mes
   `BLOCKED_SOURCE_DOMAINS` in `reference-schema.ts` (re-exported here as
   `BLOCKED_DOMAINS`) and `private.blocked_source_domains()` in the
   reference-tables migration — and `reference-schema.test.ts` reads the
-  migration and asserts the SQL array matches (docs/technical-plan.md D13, D25).
+  migration and asserts the SQL array matches (docs/decisions.md D13, D25).
 - **Stop reasons**: `refusal` → `LlmRefusalError` (category only, never the
   text), `max_tokens` → `LlmTruncatedError`, `pause_turn` → resumed
   automatically up to `MAX_PAUSE_TURN_CONTINUATIONS`, then
@@ -359,7 +367,7 @@ const { value } = await llm().structured({ step: "cards", sessionId, system, mes
   5s) inside `after()` so the function is not suspended before the last row
   and the last access-code charge land (both are in one pending set); the
   signal scopes the wait to that turn's own writes
-  (docs/technical-plan.md D64, D65, D69).
+  (docs/decisions.md D64, D65, D69).
   `UsageRow` has a fixed key
   list (`USAGE_ROW_KEYS`) guarded at compile time and in the tests: it holds
   counters only, and no content field may ever be added.
@@ -376,7 +384,7 @@ the publishable key deliberately cannot read `llm_usage`.
 
 ## The turn endpoint (`src/lib/turn.ts`, `src/app/api/turn/route.ts`)
 
-One `POST /api/turn` for every step (docs/technical-plan.md D31). The browser sends a
+One `POST /api/turn` for every step (docs/decisions.md D31). The browser sends a
 `TurnRequest` and chooses the `step` in `src/lib/workspace.ts`; `turn.ts`
 dispatches and returns the assistant message, pills, and the **whole**
 canonical `profile.md`. The reply is NDJSON via `turn-stream.ts`: progress
@@ -397,7 +405,7 @@ for a call made under an access code, that code's running total (D69).
   pasted text on Start, and "Find climate roles"; the interest pills are
   local edits and send no turn, D54), `selectedRoles` (write one LinkedIn search per selected role; no
   payload, the server reads `Selected: yes` from the profile it is sent,
-  technical-plan.md D47) and `feedback` (revise; still dispatched, but
+  decisions.md D47) and `feedback` (revise; still dispatched, but
   nothing in the browser sends it). The one remaining text convention, `exploreChatText`
   in `workspace.ts`, serves the `explore` step that only scripts reach (D39);
   the "Find climate roles" pill is `FIND_ROLES_PILL` in `screens.ts`, which
@@ -471,7 +479,7 @@ included; no operator passcode and no accounts (docs/technical-plan.md §1
   then redirects to `/`; a refusal sets no cookie. Nothing typed — the code
   or its key — is ever logged.
 
-## `profile.md` is the contract (docs/technical-plan.md D9–D12)
+## `profile.md` is the contract (docs/decisions.md D9–D12)
 
 - The format is defined once, in the header comment of `src/lib/profile.ts`,
   with a complete example. Change the format only there, in the same commit
