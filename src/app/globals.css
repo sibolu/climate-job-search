@@ -149,6 +149,12 @@ input {
   padding: 3px 6px;
 }
 
+/* The test-version marker (technical-plan.md D75): amber, so it is not read as the Alpha badge. */
+.cc-badge-test {
+  color: var(--amber-text);
+  background: var(--amber-tint);
+}
+
 .cc-nav {
   display: flex;
   gap: 6px;

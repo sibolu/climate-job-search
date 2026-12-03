@@ -2,7 +2,8 @@
 
 The roadmap for the alpha: what is built, what is next, what is parked.
 [PRD.md](PRD.md) says why; [docs/technical-plan.md](docs/technical-plan.md)
-says how (architecture, the numbered decisions, what each gate verified).
+says how (architecture, the rules in force, what each gate verified); the
+decision history is [docs/decisions.md](docs/decisions.md), read rarely.
 Claude Code sessions execute phases by the rules in [AGENTS.md](AGENTS.md).
 
 Status legend: `[TODO]` `[IN PROGRESS]` `[DONE]` `[SKIPPED: reason]`
@@ -38,6 +39,13 @@ in each phase's table. Every phase also starts with your kickoff prompt
   ticked before the merge are un-ticked by their next "Find climate
   roles" run (D72), so choose the merge date against the demo on
   2026-12-01.
+- **Phase 2i (dev and prod environments), at G2i.2:** `/code-review`
+  passed on 2026-12-03 with nothing to fix, and no migration is new since
+  production's. Next: merge the `phase-2i` → `dev` PR (these plan
+  updates), then the release PR `dev` → `main` with a merge commit
+  (`gh pr merge <n> --merge`, never a squash). Then check production as
+  `docs/deploy.md` "A release" step 4 says: no "Test version" marker, and
+  a production code still enters.
 - **2c.2 (after the demo):** set up dataset access in a separate session
   (O*NET first; then BLS, ILOSTAT and the OECD data API; ESCO is a proposed
   addition for the EU side, strike it if you disagree). Then kick off 2c.3
@@ -85,7 +93,9 @@ evaluation foundation and the arm comparison were relabelled from 2e and 2f
 to 2f and 2g to make room; nothing had been built or branched under the old
 letters. Phase 2h (roles as occupations) was planned and built on
 2026-11-27 after the `phase-2e` merge; it waits at G2h.1 and has to land
-before 2f.3 freezes the discovered profiles.
+before 2f.3 freezes the discovered profiles. Phase 2i (dev and prod
+environments, D75) was planned on 2026-11-30 once fellows were using
+`main`; later phases branch from `dev` and merge into it.
 
 ### Phase 0 — Foundations `[DONE]`
 
@@ -301,7 +311,7 @@ the researched data.
 | 2c.5 | Remaining areas in the approved format, one worker per area | Claude (Sonnet gathers, Opus reconciles) | Every area written up; link check passes | `[TODO]` |
 | 2c.6 | Verification against Climatebase jobs: check whether each posted job fits one of the researched roles, to catch what the datasets missed. The list is pre-filtered for fellows and not comprehensive, so it tests for gaps, not for coverage. **No worker fetches climatebase.org** (PRD hard constraint; it is a blocked domain). You supply a bounded list of titles and employers, kept in gitignored `userdata/` and never committed, seeded or cited. A role found only this way is sourced elsewhere before it enters the reference set. Appends the decision to `docs/technical-plan.md` §5 | **`YOU`** supply the list; Claude (Sonnet matches, Opus reviews the misses) | `docs/research/verification.md`: the share of jobs that fit a role, and each miss marked "add a role", "add a field" or "out of scope" | `[TODO]` |
 | 2c.7 | Synthesis: one consolidated reference set, the 2c.6 misses resolved, and a schema recommendation (occupation codes on roles, a companies table, or the current three files unchanged) | Claude (Fable) | `docs/research/synthesis.md` | `[TODO]` |
-| G2c.4 | Approve the reference set and decide the schema | **`YOU`** | Decision recorded in `docs/technical-plan.md` §5 | `[TODO]` |
+| G2c.4 | Approve the reference set and decide the schema | **`YOU`** | Decision recorded in `docs/decisions.md` | `[TODO]` |
 | 2c.8 | Implement the first round of research into `data/*.yaml` (and the schema, if it changes) | Claude (Opus) | `pnpm seed` and `pnpm db:check-rls` pass; `try:discover` cites only catalogue URLs | `[TODO]` |
 
 2c.8 is a fit for the `Workflow` tool (a deterministic fan-out with a
@@ -463,9 +473,8 @@ know who holds each code.
 - No new Supabase client: the app uses `anonClient().rpc(...)`;
   `serviceClient()` is used by `scripts/access-codes.ts` and
   `scripts/check-rls.ts` only.
-- Each step appends its own decision to `docs/technical-plan.md` §5 in the
-  same commit, under the next free number at that time (D67 if nothing else
-  has landed).
+- Each step appends its own decision to `docs/decisions.md` in the same
+  commit (D67–D71 were numbered; a later one takes a dated id).
 - Any user-facing string is checked against `docs/design-language.md`
   first.
 
@@ -550,7 +559,7 @@ changes.
 | 2g.1 | Arms beyond memory: `catalogue` from `data/*.yaml` (the 2c.8 output), `catalogue+codes` if 2c.7 adds occupation codes, and the plain-assistant arm from the old 3.2 recorded in the same JSONL shape | Claude (Opus) | Every arm runs over the corpus through the runner | `[TO SPEC]` |
 | 2g.2 | Comparison: step level for discovery, end to end for the loop, pairwise judging between arms on the same profile, cost and latency per arm | Claude (Opus) runs; Claude (Fable) writes the analysis | Report in `docs/eval-spec.md` results | `[TO SPEC]` |
 | 2g.3 | Prompt hill-climbing on the eval for the arm that ships, with a held-out split | Claude (Fable) | Scores on the held-out split recorded | `[TO SPEC]` |
-| G2g | Decide the data layer and prompts the app ships; record the decision in `docs/technical-plan.md` §5 | **`YOU`** | Decision recorded | `[TO SPEC]` |
+| G2g | Decide the data layer and prompts the app ships; record the decision in `docs/decisions.md` | **`YOU`** | Decision recorded | `[TO SPEC]` |
 
 ### Phase 2h — Roles as occupations `[IN PROGRESS]`
 
@@ -614,6 +623,41 @@ between managing and practising, or any seniority choice, on the Roles
 screen ("Seniority as a choice" stays in `docs/backlog.md`); the titles in
 `data/example_roles.yaml`, which stay job titles because they describe
 role profiles; any change to `profile.md`'s format or to a component.
+
+### Phase 2i — Dev and prod environments `[IN PROGRESS]`
+
+Decided 2026-11-30 (D75). **In plain terms:** fellows use what `main`
+serves, so changes get a place to be tried first. A long-lived `dev`
+branch has its own URL, its own database and its own secrets. Phase
+branches merge into `dev`; a release is a PR from `dev` into `main`.
+Dev is for the operator alone, behind Vercel's login
+(decisions.md 2026-12-03-default-3).
+
+Nothing in this phase changes what the production domain serves until
+G2i.2, so everything before it is safe to do before the demo on
+2026-12-01. Merge G2i.2 after the demo.
+
+| Step | What | Who | Done when | Status |
+|---|---|---|---|---|
+| 2i.1 | Cut `dev` from `main` and push it; cut `phase-2i` from `dev`. Commit this plan, D75, and the session types (D76, AGENTS.md) as the phase's first commit | Claude (orchestrator) | Both branches are on the remote | `[DONE]` |
+| 2i.2 | Create the Supabase dev project (a new project, separate from production) and hand Claude its URL and publishable key; keep the secret key in your own shell | **`YOU`** | The dev project exists | `[DONE]` |
+| 2i.3 | Push `supabase/migrations/` to the dev project and run the RLS check against it, the way `docs/deploy.md` does for production (the secret key read from your shell, never echoed). Note whether the plan pauses idle projects | Claude (Opus) guides; **`YOU`** run the commands that need the secret key | `db:check-rls` passes against dev | `[DONE]` |
+| 2i.4 | The test-version marker: `APP_ENV=dev` makes the gate and the nav say this is the test version; unset shows nothing. The decision of what to show is a pure function in `src/lib/screens.ts` with unit tests; wording follows `docs/design-language.md`, which gains the principle in the same commit. `.env.example` and CLAUDE.md's variable table list `APP_ENV` | Claude (Opus) | `pnpm test`, `pnpm lint` and `pnpm build` pass; with `APP_ENV=dev` set locally the marker shows, and without it nothing does | `[DONE]` |
+| 2i.5 | Docs for the new flow: a "Dev and prod" section in `docs/deploy.md` (what is where, how a release runs, migrations to dev first, issuing dev codes, the fallback); AGENTS.md (phase branches and worktrees are cut from `dev`, PRs use `--base dev`, a release is a `dev` → `main` PR with a merge commit, the hotfix path); CLAUDE.md where it names `main` or production | Claude (Opus) | A reader of AGENTS.md alone would open the next phase's PR against `dev` | `[DONE]` |
+| 2i.6 | Vercel, in the dashboard. Environment variables, Preview environment: the dev Supabase URL and publishable key, a new `PASSCODE_COOKIE_SECRET`, `APP_ENV=dev`, and production's `ANTHROPIC_API_KEY` extended to Preview (decisions.md 2026-12-03-default-2); no other production value in Preview. Domains: assign the dev domain to the `dev` branch. Deployment Protection: unchanged, Vercel Authentication on, no exception (decisions.md 2026-12-03-default-3) | **`YOU`**, with Claude giving the clicks one screen at a time | The dev domain serves the `dev` branch | `[DONE]` |
+| 2i.7 | Issue dev access codes in your own terminal, against the dev project (`codes:add` prints the database host first; check it is dev) | **`YOU`** | You hold one dev code | `[DONE]` |
+| G2i.1 | PR `phase-2i` → `dev`, merged. Then: without a Vercel login the dev URL asks for one; logged in to Vercel, it opens the gate with the marker; a dev code enters; a production code is refused; one "Find climate roles" run works and adds a row to dev's `llm_usage`, not production's; a PR preview URL still asks for a Vercel login | **`YOU`** merge and try it in your browser; Claude (Opus) checks with `curl` that the dev domain and a PR preview both answer with Vercel's login redirect | All six hold | `[DONE]` |
+| G2i.2 | `/code-review` on the phase. No `/security-review`: the phase changes no auth, input handling or Supabase code. Then the first release: PR `dev` → `main`, merge commit | **`YOU`** open a fresh session for the review; Claude (Opus) reviews and fixes; the merge is yours, after the demo. Review passed 2026-12-03, nothing to fix; release PR open | Production shows no marker and a production code still enters | `[TODO]` |
+
+Order: 2i.1 first. 2i.2 and 2i.3 (yours, in the dashboard and your
+terminal) run alongside 2i.4 and 2i.5 (Claude's, on `phase-2i`, one commit
+each, no worktrees: 2i.5 documents what 2i.4 added). 2i.6 needs 2i.2's
+values; 2i.7 needs 2i.3. No live model call is needed before G2i.1, whose
+one run costs about $0.30 on a dev code.
+
+Not in 2i, by decision: branch protection rules on GitHub; a CI pipeline;
+copying production's codes, totals or usage rows into dev; any way to move
+a profile between the two sites; a third environment.
 
 ### Phase 3 — Evaluation and pilot readiness `[TODO]`
 

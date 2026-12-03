@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   findRolesGate,
+  testVersionLabel,
+  TEST_VERSION_LABEL,
   interestPills,
   pendingStatusLine,
   INTEREST_NOTE,
@@ -529,5 +531,18 @@ describe("currentScreen and the nav with searches", () => {
     expect(navStepFor("searches")).toBe("searches");
     expect(navStepEnabled("searches", base)).toBe(false);
     expect(navStepEnabled("searches", { ...base, hasQueries: true })).toBe(true);
+  });
+});
+
+describe("testVersionLabel (technical-plan.md D75)", () => {
+  it("shows the marker only for APP_ENV=dev", () => {
+    expect(TEST_VERSION_LABEL).toBe("Test version");
+    expect(testVersionLabel("dev")).toBe("Test version");
+  });
+
+  it("shows nothing when unset, empty, production or anything else", () => {
+    for (const value of [undefined, "", "production", "prod", "DEV", " dev", "development", "preview"]) {
+      expect(testVersionLabel(value)).toBeNull();
+    }
   });
 });

@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { testVersionLabel } from "@/lib/screens";
+
 export const metadata: Metadata = {
   title: "Enter your access code",
 };
@@ -9,10 +11,18 @@ export const metadata: Metadata = {
  * D68). A plain form post so the gate works without client JavaScript;
  * `/api/enter` sets the session cookie and redirects to the workspace. Codes
  * are shown as XXXX-XXXX-XXXX-XXXX; case, dashes and spaces do not matter.
+ * The test version says so above the heading (D75); `APP_ENV` is read at
+ * build time, since the page is prerendered.
  */
 export default function EnterPage() {
+  const testVersion = testVersionLabel(process.env.APP_ENV);
   return (
     <main>
+      {testVersion !== null ? (
+        <p>
+          <span className="cc-badge cc-badge-test">{testVersion}</span>
+        </p>
+      ) : null}
       <h1>Climate Career Exploration Tool</h1>
       <p>This alpha is open to invited fellows. Enter your access code.</p>
       <form method="post" action="/api/enter">

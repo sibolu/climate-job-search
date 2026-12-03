@@ -2,6 +2,8 @@
 
 Production URL: `https://climate-job-search.vercel.app`
 
+Dev URL: `https://climate-job-search-dev.vercel.app`, behind Vercel Authentication (see "Dev and prod")
+
 Status, 2026-11-25: deployed. Supabase project `thqugwlqlpflgtndymus` has
 the migrations and the RLS shape; the production domain serves `phase-2d`
 (promoted from its preview, since `main` does not have Phase 2d until PR #7
@@ -11,7 +13,9 @@ that every call's `llm_usage` row lands, after the D64 fix is deployed.
 each with a spend cap) needs one more migration and the codes issued before
 it is deployed: see "Access codes and spend caps" below.
 
-This runbook covers the hosted demo (PLAN.md step 2d.3). Steps marked **You**
+This runbook covers the hosted demo (PLAN.md step 2d.3) and, since Phase 2i,
+its dev twin ("Dev and prod"). "First deploy" is written for production;
+dev repeats it with its own project and values. Steps marked **You**
 need an account owner; steps marked **Claude** can be run by an agent from
 this repo once the projects exist. Nothing here contains a secret: every key
 and passcode is a placeholder and lives only in Vercel, Supabase or your
@@ -23,9 +27,139 @@ URL the browser calls.
 | Place | Holds |
 |---|---|
 | Vercel | The Next.js app, the session-cookie gate (`src/proxy.ts`) and the route handlers (`/api/enter`, which checks an access code, and `/api/turn`). Stateless: no user data is kept. |
-| Supabase (production project) | `llm_usage` (one anonymous row per model call: random session id, step, model, token counts, cost, duration; no content); `access_codes` (per code: a derived key, a dollar cap, the running total, a disabled flag, a creation time; no content, no identity), closed to the app except through the functions `access_code_budget` and `access_code_add_spend`; and the three reference tables, left empty because the app reads none of them at run time. |
+| Supabase (production project; dev has its own with the same schema) | `llm_usage` (one anonymous row per model call: random session id, step, model, token counts, cost, duration; no content); `access_codes` (per code: a derived key, a dollar cap, the running total, a disabled flag, a creation time; no content, no identity), closed to the app except through the functions `access_code_budget` and `access_code_add_spend`; and the three reference tables, left empty because the app reads none of them at run time. |
 | Anthropic | The model calls, made only from `src/lib/llm.ts` with the server-only `ANTHROPIC_API_KEY`. |
 | The visitor's browser | Everything about the user: `profile.md` (pasted resume included), chosen roles and searches, in `localStorage`. |
+
+## Dev and prod
+
+There are two hosted environments (decisions.md D75). Production is what
+invited people use; dev is where a merged phase is tried before it reaches
+them. They share the Vercel project and the code, and nothing else.
+
+| | Production | Dev |
+|---|---|---|
+| Branch | `main` | `dev` |
+| Domain | `climate-job-search.vercel.app` | `climate-job-search-dev.vercel.app`, assigned to the `dev` branch in the same Vercel project |
+| Supabase project | `thqugwlqlpflgtndymus` | `eblogjltdvztzpbhikme`, a separate project |
+| Vercel environment variables | Production | Preview, which every PR preview also uses |
+| Access codes | its own | its own |
+
+Preview holds dev values: the dev Supabase URL and publishable key, its
+own `PASSCODE_COOKIE_SECRET`, `APP_ENV=dev` and
+`ENABLE_EXPERIMENTAL_COREPACK=1`. The one shared value is
+`ANTHROPIC_API_KEY`, set for both Production and Preview
+(decisions.md 2026-12-03-default-2): dev calls count against the same
+Console spend limit, while each dev code's cap still bounds what dev can
+spend. No other production value is set in Preview, and `APP_ENV` is
+never set in Production.
+`SUPABASE_SECRET_KEY` and `ACCESS_CODE` are set in neither (First deploy,
+step 3).
+
+Vercel Authentication stays on for the project, dev domain included
+(decisions.md 2026-12-03-default-3): dev is for the operator alone, who is
+logged in to Vercel. Anyone else gets Vercel's login page before the app.
+Behind it, the app's access-code gate still covers every path on dev, so
+the operator also needs a dev code. Checks from a terminal cannot reach
+dev: `curl` gets a 302 to `vercel.com/sso-api`, which is the expected
+answer.
+
+**What follows from the split:**
+
+- A production code is unknown on dev, and a dev code is unknown on
+  production. A cookie from one is refused by the other, since each signs
+  with its own `PASSCODE_COOKIE_SECRET`.
+- Testing never moves a fellow's total and never adds a production
+  `llm_usage` row.
+- Switching means opening the other URL and typing the other code. The
+  profile lives in the browser per site, so dev starts empty: pasting the
+  resume again there starts a dev profile.
+
+**The marker.** With `APP_ENV=dev`, the gate and the nav show "Test
+version" (`testVersionLabel` in `src/lib/screens.ts`). Both pages are
+prerendered, so `APP_ENV` is read at build time: after changing it in
+Vercel, redeploy the `dev` branch.
+
+**Idle pausing.** The organisation is on the Supabase Pro plan (checked
+2026-12-03), where projects are not paused for inactivity, so dev stays up
+between phases. If the organisation ever moves to the Free plan, an idle
+project pauses after about a week; a paused dev project shows as the
+gate's 503 sentence ("can't be checked"), and resuming it in the Supabase
+dashboard is the fix.
+
+### Migrations reach dev first
+
+When a phase PR that adds a migration merges into `dev`, push it to the
+dev project, then check RLS there with dev values from the shell (same
+pattern as First deploy, step 5):
+
+```bash
+supabase link --project-ref eblogjltdvztzpbhikme
+cat supabase/.temp/project-ref              # must print eblogjltdvztzpbhikme
+supabase db push --dry-run                  # lists only the new files
+supabase db push
+
+read -rs SK   # paste the dev secret key, not echoed
+NEXT_PUBLIC_SUPABASE_URL=https://eblogjltdvztzpbhikme.supabase.co \
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<dev-publishable-key> \
+SUPABASE_SECRET_KEY="$SK" \
+  pnpm exec tsx scripts/check-rls.ts; unset SK
+```
+
+A migration reaches production only as step 1 of a release, before the
+merge. `supabase link` switches the one linked project, so check
+`supabase/.temp/project-ref` before every push.
+
+### Dev access codes
+
+Issued like production's ("Access codes and spend caps" below), in your own
+terminal, with the dev URL and the dev secret key:
+
+```bash
+read -rs SK   # paste the dev secret key, not echoed
+codes() {
+  NEXT_PUBLIC_SUPABASE_URL=https://eblogjltdvztzpbhikme.supabase.co \
+  SUPABASE_SECRET_KEY="$SK" pnpm exec tsx scripts/access-codes.ts "$@"
+}
+codes add --cap 5 --count <n>   # check "Database:" names the dev project first
+unset SK; unset -f codes
+```
+
+### A release
+
+A release is a `dev` → `main` PR, and merging it is the user's call.
+
+1. Push any migration not yet on production (First deploy, step 4, with
+   the production ref, after checking `supabase/.temp/project-ref`), then
+   run the RLS check against production (First deploy, step 5).
+2. `gh pr create --base main --head dev`.
+3. Merge with a merge commit, never a squash, so the two branches keep one
+   history: `gh pr merge <n> --merge`.
+4. Check production: `curl -s https://climate-job-search.vercel.app/enter | grep -c 'Test version'`
+   prints `0`, and the curl checks under "Which deployment is production"
+   still give 401 for both codes. Then enter with a production code.
+
+**Hotfix.** An urgent production fix is a branch from `main` with a PR into
+`main`. Merge `main` back into `dev` the same day
+(`gh pr create --base dev --head main`, merged with `--merge`).
+
+### If testers ever need dev
+
+Not now: opening dev to anyone without a Vercel login is the operator's
+explicit decision, never a default. If it is made, two ways exist, and
+either leaves only the access-code gate in front of dev, as in production:
+
+- **A Deployment Protection Exception** for the dev domain (project
+  Settings, Deployment Protection; available on all plans). In 2i.6 one
+  was added before the domain had a deployment and never took effect, and
+  it was then removed; add it only after `dev` has a Ready deployment on
+  the domain, and check with `curl` that `/enter` answers 200.
+- **A second Vercel project** on the same repo whose production branch is
+  `dev`, with the dev domain as its production domain. A project's
+  production domain is never behind Vercel Authentication. The cost is
+  environment variables kept in two projects, and there `APP_ENV=dev` goes
+  in its Production environment. That is why the marker reads `APP_ENV`,
+  not `VERCEL_ENV`.
 
 ## First deploy
 
@@ -47,8 +181,8 @@ URL the browser calls.
      calls in sequence. On Hobby the 800 s value is over the limit: expect
      the build to reject it or the function to stop at 300 s with a 504
      (`FUNCTION_INVOCATION_TIMEOUT`); which of the two is not verified.
-3. **You: set the environment variables** in Vercel (Production, and Preview
-   if you use previews):
+3. **You: set the environment variables** in Vercel's Production
+   environment. Preview holds the dev values, never these ("Dev and prod"):
 
    | Name | Scope | Value |
    |---|---|---|
@@ -126,12 +260,12 @@ is served on the production domain. A push to any other branch, `phase-2d`
 included, gives a preview deployment at a `…-<team>.vercel.app` URL, and
 previews sit behind Vercel Authentication: a visitor without a Vercel login
 is redirected to `vercel.com/sso-api`, so a preview cannot be the demo URL
-as it stands.
+as it stands. The dev domain is the one exception ("Dev and prod").
 
-To serve a branch before it is merged, either promote its latest preview
-deployment to production in the dashboard (Deployments, the deployment's
-menu, "Promote to Production"; Vercel rebuilds it with the Production
-environment variables), or change the production branch in Settings, Git.
+A branch reaches production only through a release (`dev` → `main`) or a
+hotfix ("Dev and prod"). Promoting a preview to production in the
+dashboard, or changing the production branch in Settings, Git, would serve
+code that has skipped dev, so neither is part of the flow any more.
 
 How to tell what a domain serves, without logging in:
 
@@ -178,7 +312,7 @@ who has which code outside the repo and the database; the database has no
 column for it.
 
 `pnpm codes:*` loads `.env.local`, which points at the local stack. For
-production, call `tsx` directly so `.env.local` is not loaded, with the URL
+dev, see "Dev access codes" above. For production, call `tsx` directly so `.env.local` is not loaded, with the URL
 and the production secret key from your shell (the script needs only those
 two). Each command prints `Database: <host>` first: check it before reading
 on.
