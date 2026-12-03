@@ -39,11 +39,11 @@ in each phase's table. Every phase also starts with your kickoff prompt
   ticked before the merge are un-ticked by their next "Find climate
   roles" run (D72), so choose the merge date against the demo on
   2026-12-01.
-- **Phase 2i (dev and prod environments), ready to start:** kick it off in
-  a fresh session and stay for it; the phase needs you at 2i.2 (create the
-  Supabase dev project), 2i.3 (commands that need its secret key), 2i.6
-  (Vercel settings) and 2i.7 (issue dev codes). Nothing reaches production
-  until G2i.2, which you merge after the demo on 2026-12-01.
+- **Phase 2i (dev and prod environments), at G2i.1:** merge the
+  `phase-2i` → `dev` PR, then run the G2i.1 checks in your browser on
+  `https://climate-job-search-dev.vercel.app` (logged in to Vercel, with
+  your dev code). Then G2i.2 in a fresh session: `/code-review`, and the
+  first release `dev` → `main`, merged with a merge commit.
 - **2c.2 (after the demo):** set up dataset access in a separate session
   (O*NET first; then BLS, ILOSTAT and the OECD data API; ESCO is a proposed
   addition for the EU side, strike it if you disagree). Then kick off 2c.3
@@ -643,7 +643,7 @@ G2i.2, so everything before it is safe to do before the demo on
 | 2i.4 | The test-version marker: `APP_ENV=dev` makes the gate and the nav say this is the test version; unset shows nothing. The decision of what to show is a pure function in `src/lib/screens.ts` with unit tests; wording follows `docs/design-language.md`, which gains the principle in the same commit. `.env.example` and CLAUDE.md's variable table list `APP_ENV` | Claude (Opus) | `pnpm test`, `pnpm lint` and `pnpm build` pass; with `APP_ENV=dev` set locally the marker shows, and without it nothing does | `[DONE]` |
 | 2i.5 | Docs for the new flow: a "Dev and prod" section in `docs/deploy.md` (what is where, how a release runs, migrations to dev first, issuing dev codes, the fallback); AGENTS.md (phase branches and worktrees are cut from `dev`, PRs use `--base dev`, a release is a `dev` → `main` PR with a merge commit, the hotfix path); CLAUDE.md where it names `main` or production | Claude (Opus) | A reader of AGENTS.md alone would open the next phase's PR against `dev` | `[DONE]` |
 | 2i.6 | Vercel, in the dashboard. Environment variables, Preview environment: the dev Supabase URL and publishable key, a new `PASSCODE_COOKIE_SECRET`, `APP_ENV=dev`, and production's `ANTHROPIC_API_KEY` extended to Preview (decisions.md 2026-12-03-default-2); no other production value in Preview. Domains: assign the dev domain to the `dev` branch. Deployment Protection: unchanged, Vercel Authentication on, no exception (decisions.md 2026-12-03-default-3) | **`YOU`**, with Claude giving the clicks one screen at a time | The dev domain serves the `dev` branch | `[DONE]` |
-| 2i.7 | Issue dev access codes in your own terminal, against the dev project (`codes:add` prints the database host first; check it is dev) | **`YOU`** | You hold one dev code | `[TODO]` |
+| 2i.7 | Issue dev access codes in your own terminal, against the dev project (`codes:add` prints the database host first; check it is dev) | **`YOU`** | You hold one dev code | `[DONE]` |
 | G2i.1 | PR `phase-2i` → `dev`, merged. Then: without a Vercel login the dev URL asks for one; logged in to Vercel, it opens the gate with the marker; a dev code enters; a production code is refused; one "Find climate roles" run works and adds a row to dev's `llm_usage`, not production's; a PR preview URL still asks for a Vercel login | **`YOU`** merge and try it in your browser; Claude (Opus) checks with `curl` that the dev domain and a PR preview both answer with Vercel's login redirect | All six hold | `[TODO]` |
 | G2i.2 | `/code-review` on the phase. No `/security-review`: the phase changes no auth, input handling or Supabase code. Then the first release: PR `dev` → `main`, merge commit | **`YOU`** open a fresh session for the review; Claude (Opus) reviews and fixes; the merge is yours, after the demo | Production shows no marker and a production code still enters | `[TODO]` |
 
