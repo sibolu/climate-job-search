@@ -1386,7 +1386,8 @@ Taken by default; say so to change one.
     - **To check during the phase:** whether Supabase pauses an idle
       project on the plan in use. If it does, a paused dev project shows
       as the gate's 503 sentence, and resuming it in the dashboard is the
-      fix.
+      fix. (2026-12-03, 2i.3: the organisation is on Pro, which does not
+      pause idle projects.)
 76. **Three session types, so several interactive sessions can work at
     once (2026-12-03).** A session is default unless the user says
     "front-end" or "backend" when they start it. The rules are in

@@ -41,7 +41,7 @@ them. They share the Vercel project and the code, and nothing else.
 |---|---|---|
 | Branch | `main` | `dev` |
 | Domain | `climate-job-search.vercel.app` | `<dev-domain>` <!-- 2i.6 fills in: climate-job-search-dev.vercel.app if free -->, assigned to the `dev` branch in the same Vercel project |
-| Supabase project | `thqugwlqlpflgtndymus` | `<dev-project-ref>` <!-- 2i.2 fills in -->, a separate project |
+| Supabase project | `thqugwlqlpflgtndymus` | `eblogjltdvztzpbhikme`, a separate project |
 | Vercel environment variables | Production | Preview, which every PR preview also uses |
 | Access codes | its own | its own |
 
@@ -74,10 +74,12 @@ version" (`testVersionLabel` in `src/lib/screens.ts`). Both pages are
 prerendered, so `APP_ENV` is read at build time: after changing it in
 Vercel, redeploy the `dev` branch.
 
-**Idle pausing.** A Supabase project on the Free plan may pause when idle.
-<!-- 2i.3 notes the plan in use for the dev project. --> A paused dev
-project shows as the gate's 503 sentence ("can't be checked"); resume it
-in the Supabase dashboard.
+**Idle pausing.** The organisation is on the Supabase Pro plan (checked
+2026-12-03), where projects are not paused for inactivity, so dev stays up
+between phases. If the organisation ever moves to the Free plan, an idle
+project pauses after about a week; a paused dev project shows as the
+gate's 503 sentence ("can't be checked"), and resuming it in the Supabase
+dashboard is the fix.
 
 ### Migrations reach dev first
 
@@ -86,13 +88,13 @@ dev project, then check RLS there with dev values from the shell (same
 pattern as First deploy, step 5):
 
 ```bash
-supabase link --project-ref <dev-project-ref>
-cat supabase/.temp/project-ref              # must print <dev-project-ref>
+supabase link --project-ref eblogjltdvztzpbhikme
+cat supabase/.temp/project-ref              # must print eblogjltdvztzpbhikme
 supabase db push --dry-run                  # lists only the new files
 supabase db push
 
 read -rs SK   # paste the dev secret key, not echoed
-NEXT_PUBLIC_SUPABASE_URL=https://<dev-project-ref>.supabase.co \
+NEXT_PUBLIC_SUPABASE_URL=https://eblogjltdvztzpbhikme.supabase.co \
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<dev-publishable-key> \
 SUPABASE_SECRET_KEY="$SK" \
   pnpm exec tsx scripts/check-rls.ts; unset SK
@@ -110,7 +112,7 @@ terminal, with the dev URL and the dev secret key:
 ```bash
 read -rs SK   # paste the dev secret key, not echoed
 codes() {
-  NEXT_PUBLIC_SUPABASE_URL=https://<dev-project-ref>.supabase.co \
+  NEXT_PUBLIC_SUPABASE_URL=https://eblogjltdvztzpbhikme.supabase.co \
   SUPABASE_SECRET_KEY="$SK" pnpm exec tsx scripts/access-codes.ts "$@"
 }
 codes add --cap 5 --count <n>   # check "Database:" names the dev project first
