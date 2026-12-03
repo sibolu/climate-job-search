@@ -39,11 +39,13 @@ in each phase's table. Every phase also starts with your kickoff prompt
   ticked before the merge are un-ticked by their next "Find climate
   roles" run (D72), so choose the merge date against the demo on
   2026-12-01.
-- **Phase 2i (dev and prod environments), at G2i.2:** G2i.1 passed on
-  2026-12-03. Open a fresh session for `/code-review` on the phase (fixes
-  on `phase-2i`, PR into `dev`), then the first release: PR `dev` →
-  `main`, merged with a merge commit, steps in `docs/deploy.md` "A
-  release" (no new migration since production's).
+- **Phase 2i (dev and prod environments), at G2i.2:** `/code-review`
+  passed on 2026-12-03 with nothing to fix, and no migration is new since
+  production's. Next: merge the `phase-2i` → `dev` PR (these plan
+  updates), then the release PR `dev` → `main` with a merge commit
+  (`gh pr merge <n> --merge`, never a squash). Then check production as
+  `docs/deploy.md` "A release" step 4 says: no "Test version" marker, and
+  a production code still enters.
 - **2c.2 (after the demo):** set up dataset access in a separate session
   (O*NET first; then BLS, ILOSTAT and the OECD data API; ESCO is a proposed
   addition for the EU side, strike it if you disagree). Then kick off 2c.3
@@ -645,7 +647,7 @@ G2i.2, so everything before it is safe to do before the demo on
 | 2i.6 | Vercel, in the dashboard. Environment variables, Preview environment: the dev Supabase URL and publishable key, a new `PASSCODE_COOKIE_SECRET`, `APP_ENV=dev`, and production's `ANTHROPIC_API_KEY` extended to Preview (decisions.md 2026-12-03-default-2); no other production value in Preview. Domains: assign the dev domain to the `dev` branch. Deployment Protection: unchanged, Vercel Authentication on, no exception (decisions.md 2026-12-03-default-3) | **`YOU`**, with Claude giving the clicks one screen at a time | The dev domain serves the `dev` branch | `[DONE]` |
 | 2i.7 | Issue dev access codes in your own terminal, against the dev project (`codes:add` prints the database host first; check it is dev) | **`YOU`** | You hold one dev code | `[DONE]` |
 | G2i.1 | PR `phase-2i` → `dev`, merged. Then: without a Vercel login the dev URL asks for one; logged in to Vercel, it opens the gate with the marker; a dev code enters; a production code is refused; one "Find climate roles" run works and adds a row to dev's `llm_usage`, not production's; a PR preview URL still asks for a Vercel login | **`YOU`** merge and try it in your browser; Claude (Opus) checks with `curl` that the dev domain and a PR preview both answer with Vercel's login redirect | All six hold | `[DONE]` |
-| G2i.2 | `/code-review` on the phase. No `/security-review`: the phase changes no auth, input handling or Supabase code. Then the first release: PR `dev` → `main`, merge commit | **`YOU`** open a fresh session for the review; Claude (Opus) reviews and fixes; the merge is yours, after the demo | Production shows no marker and a production code still enters | `[TODO]` |
+| G2i.2 | `/code-review` on the phase. No `/security-review`: the phase changes no auth, input handling or Supabase code. Then the first release: PR `dev` → `main`, merge commit | **`YOU`** open a fresh session for the review; Claude (Opus) reviews and fixes; the merge is yours, after the demo. Review passed 2026-12-03, nothing to fix; release PR open | Production shows no marker and a production code still enters | `[TODO]` |
 
 Order: 2i.1 first. 2i.2 and 2i.3 (yours, in the dashboard and your
 terminal) run alongside 2i.4 and 2i.5 (Claude's, on `phase-2i`, one commit
