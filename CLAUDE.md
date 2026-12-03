@@ -145,6 +145,7 @@ and must never be imported into a client component.
 | `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | public | Publishable key: select-only on reference tables, insert-only on `llm_usage`, execute-only on the two access-code budget functions |
 | `SUPABASE_SECRET_KEY` | server-only | Scripts only (`pnpm seed`, `pnpm db:check-rls`, `pnpm smoke:llm`, `pnpm codes:*`); bypasses RLS |
 | `ACCESS_CODE` | server-only | Scripts only: the access code the `try:*` scripts and `smoke:llm` charge their calls to, read through `scripts/script-access-code.ts` (D71). Locally, one code from `pnpm codes:add --cap 5`, the same one you type at `/enter`. Never printed. There is no operator passcode: neither `OPERATOR_PASSCODE` nor `APP_PASSCODE` is read |
+| `APP_ENV` | server-only | `dev` wherever the dev branch is served: shows the "Test version" marker on the gate and in the nav, decided by `testVersionLabel` in `screens.ts` and read at build time by the server pages. Unset in production, where nothing is shown (technical-plan.md D75) |
 
 ## Supabase: the reference collection, `llm_usage` and `access_codes`
 
@@ -422,7 +423,7 @@ for a call made under an access code, that code's running total (D69).
   screen, nav gating, the Start text and Resume page view, the one interest
   question's label, note and pills, the "Find climate roles" gate, log
   lines, role groups, card ids rendered as titles, the write-searches label,
-  search cards) is in `src/lib/screens.ts`, and the drawer's readable summary
+  search cards, the `APP_ENV` test-version marker) is in `src/lib/screens.ts`, and the drawer's readable summary
   in `src/lib/profile-summary.ts`, both with unit tests; components hold no
   policy.
 

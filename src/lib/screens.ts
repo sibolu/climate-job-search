@@ -440,3 +440,21 @@ export function boardSearchUrl(board: Board, query: string): string | undefined 
   if (base === "") return undefined;
   return `${base}${encodeURIComponent(query)}`;
 }
+
+// ---------------------------------------------------------------------------
+// The test-version marker (technical-plan.md D75)
+// ---------------------------------------------------------------------------
+
+/** The one short label the test version shows on the gate and in the nav. */
+export const TEST_VERSION_LABEL = "Test version";
+
+/**
+ * The test-version marker for a raw `APP_ENV` value, or `null` for none.
+ * Only the exact value `dev` (set wherever the dev branch is served) turns it
+ * on; unset, empty, `production` or anything else is production and shows
+ * nothing. `APP_ENV` is server-only, so a server component reads it and
+ * passes the result down (technical-plan.md D75, design-language.md 14).
+ */
+export function testVersionLabel(appEnv: string | undefined): string | null {
+  return appEnv === "dev" ? TEST_VERSION_LABEL : null;
+}

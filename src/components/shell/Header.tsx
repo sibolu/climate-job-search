@@ -9,6 +9,8 @@ export interface HeaderProps {
   profileOpen: boolean;
   onNavigate: (step: NavStep) => void;
   onToggleProfile: () => void;
+  /** "Test version" on the dev deployment, `null` in production (D75). */
+  testVersion: string | null;
 }
 
 /**
@@ -25,11 +27,15 @@ export default function Header({
   profileOpen,
   onNavigate,
   onToggleProfile,
+  testVersion,
 }: HeaderProps) {
   return (
     <header className="cc-header">
       <span className="cc-product">Climate Career Exploration</span>
       <span className="cc-badge">Alpha</span>
+      {testVersion !== null ? (
+        <span className="cc-badge cc-badge-test">{testVersion}</span>
+      ) : null}
       <nav className="cc-nav" aria-label="Steps">
         {NAV_STEPS.map((step) => (
           <button
