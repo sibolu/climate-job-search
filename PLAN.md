@@ -38,6 +38,11 @@ in each phase's table. Every phase also starts with your kickoff prompt
   ticked before the merge are un-ticked by their next "Find climate
   roles" run (D72), so choose the merge date against the demo on
   2026-12-01.
+- **Phase 2i (dev and prod environments), ready to start:** kick it off in
+  a fresh session and stay for it; the phase needs you at 2i.2 (create the
+  Supabase dev project), 2i.3 (commands that need its secret key), 2i.6
+  (Vercel settings) and 2i.7 (issue dev codes). Nothing reaches production
+  until G2i.2, which you merge after the demo on 2026-12-01.
 - **2c.2 (after the demo):** set up dataset access in a separate session
   (O*NET first; then BLS, ILOSTAT and the OECD data API; ESCO is a proposed
   addition for the EU side, strike it if you disagree). Then kick off 2c.3
@@ -85,7 +90,9 @@ evaluation foundation and the arm comparison were relabelled from 2e and 2f
 to 2f and 2g to make room; nothing had been built or branched under the old
 letters. Phase 2h (roles as occupations) was planned and built on
 2026-11-27 after the `phase-2e` merge; it waits at G2h.1 and has to land
-before 2f.3 freezes the discovered profiles.
+before 2f.3 freezes the discovered profiles. Phase 2i (dev and prod
+environments, D75) was planned on 2026-11-30 once fellows were using
+`main`; later phases branch from `dev` and merge into it.
 
 ### Phase 0 — Foundations `[DONE]`
 
@@ -614,6 +621,40 @@ between managing and practising, or any seniority choice, on the Roles
 screen ("Seniority as a choice" stays in `docs/backlog.md`); the titles in
 `data/example_roles.yaml`, which stay job titles because they describe
 role profiles; any change to `profile.md`'s format or to a component.
+
+### Phase 2i — Dev and prod environments `[IN PROGRESS]`
+
+Decided 2026-11-30 (D75). **In plain terms:** fellows use what `main`
+serves, so changes get a place to be tried first. A long-lived `dev`
+branch has its own URL, its own database and its own secrets. Phase
+branches merge into `dev`; a release is a PR from `dev` into `main`.
+Testers switch by opening the other URL and typing the other code.
+
+Nothing in this phase changes what the production domain serves until
+G2i.2, so everything before it is safe to do before the demo on
+2026-12-01. Merge G2i.2 after the demo.
+
+| Step | What | Who | Done when | Status |
+|---|---|---|---|---|
+| 2i.1 | Cut `dev` from `main` and push it; cut `phase-2i` from `dev`. Commit this plan, D75, and the session types (D76, AGENTS.md) as the phase's first commit | Claude (orchestrator) | Both branches are on the remote | `[DONE]` |
+| 2i.2 | Create the Supabase dev project (a new project, separate from production) and hand Claude its URL and publishable key; keep the secret key in your own shell | **`YOU`** | The dev project exists | `[TODO]` |
+| 2i.3 | Push `supabase/migrations/` to the dev project and run the RLS check against it, the way `docs/deploy.md` does for production (the secret key read from your shell, never echoed). Note whether the plan pauses idle projects | Claude (Opus) guides; **`YOU`** run the commands that need the secret key | `db:check-rls` passes against dev | `[TODO]` |
+| 2i.4 | The test-version marker: `APP_ENV=dev` makes the gate and the nav say this is the test version; unset shows nothing. The decision of what to show is a pure function in `src/lib/screens.ts` with unit tests; wording follows `docs/design-language.md`, which gains the principle in the same commit. `.env.example` and CLAUDE.md's variable table list `APP_ENV` | Claude (Opus) | `pnpm test`, `pnpm lint` and `pnpm build` pass; with `APP_ENV=dev` set locally the marker shows, and without it nothing does | `[TODO]` |
+| 2i.5 | Docs for the new flow: a "Dev and prod" section in `docs/deploy.md` (what is where, how a release runs, migrations to dev first, issuing dev codes, the fallback); AGENTS.md (phase branches and worktrees are cut from `dev`, PRs use `--base dev`, a release is a `dev` → `main` PR with a merge commit, the hotfix path); CLAUDE.md where it names `main` or production | Claude (Opus) | A reader of AGENTS.md alone would open the next phase's PR against `dev` | `[TODO]` |
+| 2i.6 | Vercel, in the dashboard. Environment variables, Preview environment: the dev Supabase URL and publishable key, a new `PASSCODE_COOKIE_SECRET`, an `ANTHROPIC_API_KEY` from a separate Console workspace with a monthly spend limit, and `APP_ENV=dev`; remove any production value from Preview. Domains: assign the dev domain to the `dev` branch. Deployment Protection: add the dev domain as an exception, leaving Vercel Authentication on. If the exception is not offered, stop: the fallback is a second Vercel project (D75) | **`YOU`**, with Claude giving the clicks one screen at a time | The dev domain serves the `dev` branch | `[TODO]` |
+| 2i.7 | Issue dev access codes in your own terminal, against the dev project (`codes:add` prints the database host first; check it is dev) | **`YOU`** | You hold one dev code for yourself and one per tester | `[TODO]` |
+| G2i.1 | PR `phase-2i` → `dev`, merged. Then, from a browser with no Vercel login: the dev URL opens the gate with the marker; a dev code enters; a production code is refused; one "Find climate roles" run works and adds a row to dev's `llm_usage`, not production's; a PR preview URL still asks for a Vercel login | **`YOU`** merge and try it; Claude (Opus) runs the `curl` checks from `docs/deploy.md` against the dev domain | All six hold | `[TODO]` |
+| G2i.2 | `/code-review` on the phase. No `/security-review`: the phase changes no auth, input handling or Supabase code. Then the first release: PR `dev` → `main`, merge commit | **`YOU`** open a fresh session for the review; Claude (Opus) reviews and fixes; the merge is yours, after the demo | Production shows no marker and a production code still enters | `[TODO]` |
+
+Order: 2i.1 first. 2i.2 and 2i.3 (yours, in the dashboard and your
+terminal) run alongside 2i.4 and 2i.5 (Claude's, on `phase-2i`, one commit
+each, no worktrees: 2i.5 documents what 2i.4 added). 2i.6 needs 2i.2's
+values; 2i.7 needs 2i.3. No live model call is needed before G2i.1, whose
+one run costs about $0.30 on a dev code.
+
+Not in 2i, by decision: branch protection rules on GitHub; a CI pipeline;
+copying production's codes, totals or usage rows into dev; any way to move
+a profile between the two sites; a third environment.
 
 ### Phase 3 — Evaluation and pilot readiness `[TODO]`
 

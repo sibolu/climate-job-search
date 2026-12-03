@@ -12,7 +12,7 @@ Contents:
 2. [UI shape](#2-ui-shape)
 3. [Repo layout](#3-repo-layout)
 4. [Risks specific to this project](#4-risks-specific-to-this-project)
-5. [Decisions](#5-decisions) — numbered D1–D71, cited from code as
+5. [Decisions](#5-decisions) — numbered D1–D76 (then in blocks per session type, D76), cited from code as
    `technical-plan.md D31`. Numbers are stable: never renumber, append.
 6. [Verification log](#6-verification-log) — what each gate checked and
    found, so a later change that breaks one of these is a regression, not a
@@ -1491,6 +1491,96 @@ Taken by default; say so to change one. Cited from code and CLAUDE.md as `D<n>`.
       migrated"), and a field whose only role was dropped still reaches
       the Roles screen with its "No roles under this field yet." state;
       `pnpm try:discover` already fails on a field with no role.
+
+75. **A `dev` branch with its own URL, database and secrets sits in front
+    of production (2026-11-30, Phase 2i).** Fellows now use what `main`
+    serves, so a change needs somewhere to be tried that they never see.
+    - **Branches.** `main` is production and changes only by a release: a
+      PR from `dev` into `main`, merged with a merge commit, never
+      squashed, so the two branches keep one history. `dev` is long-lived
+      and cut from `main`. A phase branch is cut from `dev` and its PR
+      targets `dev` (`gh pr create --base dev`); GitHub's default branch
+      stays `main`. An urgent production fix is a branch from `main` with
+      a PR into `main`, and `main` is merged back into `dev` the same day.
+    - **One Vercel project.** `dev` gets a fixed domain assigned to the
+      branch (`climate-job-search-dev.vercel.app` if it is free). Vercel
+      Authentication stays on for the project. The dev domain alone is
+      listed as a Deployment Protection Exception, so a tester reaches it
+      without a Vercel account while every other preview still asks for a
+      Vercel login. The app's access-code gate covers every path on the
+      dev domain, as it does in production.
+    - **Fallback, if the exception is not offered on the plan:** a second
+      Vercel project whose production branch is `dev`. A project's
+      production domain is never behind Vercel Authentication, so no
+      protection setting changes. The branch rules above stay the same;
+      the cost is environment variables kept in two projects.
+    - **Nothing is shared with production.** A second Supabase project
+      holds dev's `access_codes` and `llm_usage`, with the same
+      migrations. Vercel's Preview environment holds only dev values: the
+      dev Supabase URL and publishable key, its own
+      `PASSCODE_COOKIE_SECRET`, and its own `ANTHROPIC_API_KEY`, from a
+      separate Console workspace with a monthly spend limit. So a
+      production code is unknown on dev and a dev code is unknown in
+      production, a cookie from one is refused by the other, and a test
+      never moves a fellow's total or adds a production usage row. Every
+      PR preview uses the same dev values. No production value is ever
+      set in the Preview environment.
+    - **Migrations reach dev first.** A new migration is pushed to the dev
+      project when its phase PR merges into `dev`, and to production as a
+      step of the release, before the `dev` → `main` merge.
+    - **A visible marker.** `APP_ENV=dev` is set wherever dev is served.
+      When it is set, the gate and the nav say this is the test version;
+      unset means production and nothing is shown. An explicit variable
+      rather than Vercel's `VERCEL_ENV`, so the marker also works under
+      the fallback, where dev is a production deployment of the second
+      project.
+    - **How a tester switches.** Two URLs and two codes. The profile is
+      stored per site in the browser, so one made on production does not
+      appear on dev; pasting the resume again on dev starts one.
+    - **The hard constraints are unchanged.** Dev stores what production
+      stores and nothing more: no content, no identity.
+    - **Rejected:** PR previews alone (no stable URL, and each needs a
+      Vercel login); turning Vercel Authentication off for the project
+      (the user's call: it stays on); a shareable link (one per Hobby
+      account, and a secret URL that is easy to pass on); two Vercel
+      projects as the first choice (the configuration is kept twice).
+    - **To check during the phase:** whether Supabase pauses an idle
+      project on the plan in use. If it does, a paused dev project shows
+      as the gate's 503 sentence, and resuming it in the dashboard is the
+      fix.
+76. **Three session types, so several interactive sessions can work at
+    once (2026-12-03).** A session is default unless the user says
+    "front-end" or "backend" when they start it. The rules are in
+    AGENTS.md, "Session types"; this entry records why.
+    - **A checkout each.** Front-end and backend sessions each work in
+      their own git worktree beside the repo, on short `frontend/<topic>`
+      and `backend/<topic>` branches cut from the integration branch
+      (`dev` once D75 has cut it, `main` until then). Two sessions in one
+      checkout overwrite each other's edits and break each other's builds.
+      A default session stays in the repo root and behaves as before.
+    - **Disjoint file ownership**, the rule workers already follow.
+      Front-end: components, pages, `screens.ts`, `profile-summary.ts`,
+      `docs/design-language.md`. Backend: the rest of `src/lib`, the API
+      routes, the gate, Supabase, data, scripts, evals, research. A change
+      across the line is made by its owner and merged first.
+    - **Decision numbers in blocks** (front-end D80–D89, backend D90–D99;
+      a default session takes the next free number and skips both), so
+      two branches never claim the same number and a number told to the
+      user never changes. Numbers are therefore no longer strictly in
+      date order, and an unused number in a block is a gap, not a missing
+      decision.
+    - **Shared documents are add-only** for a scoped session (`PLAN.md`,
+      this file, CLAUDE.md), so merges of them are appends.
+    - **One local database, three ports.** The local Supabase stack is
+      shared; only a backend or default session resets it, and says so
+      first, because a reset deletes the local access codes. `pnpm dev`
+      runs on 3000 (default), 3001 (front-end) and 3002 (backend); the
+      browser keeps a separate profile per port.
+    - **Rejected:** one checkout with a branch per session (the working
+      tree is shared, so the sessions still collide); taking the next
+      free number at merge time (a decision the user was told as D77
+      could become D78); a database per worktree (three Docker stacks,
+      and the port set in `supabase/config.toml` is committed).
 
 ---
 

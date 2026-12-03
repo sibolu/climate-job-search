@@ -31,6 +31,75 @@ agreement: how phases are run, who does what, and what each turn may cost.
 - **Nothing project-related goes into Claude's private memory.** Other
   contributors must be able to read every decision.
 
+## Session types: default, front-end, backend
+
+Several interactive sessions can work on this repo at once (D76). A session
+is **default** unless the user says "front-end" or "backend" when they start
+it. Everything else in this file applies to all three.
+
+| | default | front-end | backend |
+|---|---|---|---|
+| Checkout | the repo root | `../climate-job-search-frontend` | `../climate-job-search-backend` |
+| Branch | as today (a phase branch, or one named for the task) | `frontend/<topic>` | `backend/<topic>` |
+| `pnpm dev` | port 3000 | `pnpm dev -p 3001` | `pnpm dev -p 3002` |
+| Decision numbers | the next free number, skipping the two blocks | D80–D89 | D90–D99 |
+| Local database | may reset, with the warning below | never resets or migrates | resets and migrates |
+
+**What each scoped session owns.** It edits these and nothing else; tests
+sit beside the file they cover and go with it.
+
+- **front-end:** `src/components/**`, `src/app/**` except `src/app/api/**`,
+  `src/lib/screens.ts`, `src/lib/profile-summary.ts`,
+  `docs/design-language.md`.
+- **backend:** the rest of `src/lib/**`, `src/app/api/**`, `src/proxy.ts`,
+  `supabase/**`, `data/**`, `scripts/**`, `evals/**`, `docs/research/**`,
+  `docs/data-flow.html`, `docs/deploy.md`.
+- **default:** the whole repo, as before. It also owns what neither scoped
+  session does: `package.json`, the lockfile, config files, `PRD.md`, and
+  the structure of this file and CLAUDE.md. While a scoped worktree exists
+  (`git worktree list`), a default session leaves that scope's files alone
+  unless the user asks for the change there.
+
+**Rules for a scoped session:**
+
+- **Work only in your own checkout.** If it does not exist, create it from
+  the integration branch (`dev` once D75 has cut it, `main` until then):
+  `git worktree add ../climate-job-search-frontend -b frontend/<topic> <integration>`,
+  then `pnpm install`. Gitignored files do not come along: copy
+  `.env.local`, `.claude/settings.local.json` and, for `/ux-review`,
+  `userdata/` from the repo root. If the session was started in another
+  checkout, tell the user to open the worktree folder; do not edit scoped
+  files from elsewhere.
+- **A change outside your scope is not yours to make.** Say what is needed
+  and stop on that point. The owning session (or a default one) makes it,
+  it merges to the integration branch first, and you pull it in. This is
+  the order for a `profile.md` format change or a changed signature in
+  `profile.ts`, `turn.ts`, `workspace.ts` or `session.ts`: backend first,
+  front-end after.
+- **Short branches, one PR each** into the integration branch via `gh`.
+  Start each session, and continue after any other PR merges, with
+  `git fetch && git merge origin/<integration>`. After your PR merges, cut
+  the next `<scope>/<topic>` branch in the same worktree.
+- **Shared documents are add-only.** In `PLAN.md`, add your own phase
+  section, your own rows and your own bullets under "Waiting on you"; in
+  `docs/technical-plan.md`, your own decisions; in CLAUDE.md, only the
+  sections that describe files you own. Never edit, reorder or reflow
+  another session's text. Two sessions that both appended a decision
+  conflict on merge at the end of §5: keep both, in number order.
+- **Decision numbers come from your block**, so a number told to the user
+  never changes. When a block is used up, take the next ten free numbers
+  above every number used or reserved and update the table above in the
+  same commit.
+- **One local Supabase stack serves every checkout** (fixed ports, one
+  `project_id`). `pnpm db:reset` deletes the local access codes every
+  checkout signs in with, so whoever runs it says so first, then issues a
+  new one (`pnpm codes:add --cap 5`) and tells the user to put it in each
+  checkout's `.env.local`.
+- **Playwright MCP is registered per folder** and allows one origin. A
+  front-end worktree needs its own registration (CLAUDE.md, "Looking at
+  the UI"), run from that folder with
+  `--allowed-origins "http://localhost:3001"`.
+
 ## Operating agreement for autonomous runs
 
 - **Kickoff prompt:** `Execute Phase N per PLAN.md. Commit each step on
