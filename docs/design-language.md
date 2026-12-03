@@ -188,6 +188,19 @@ in it, whether the person does the work or manages people who do
   occupation can be ticked under two fields, and two bare *Data science*
   lines would not say which is which (technical-plan.md D74).
 
+### 14. The test version says so; production says nothing
+
+Wherever the dev branch is served (`APP_ENV=dev`), the access-code gate and
+the nav each carry one short label, *Test version*, beside the product name
+or above the gate's heading. It is a label, not a sentence: no explanation of
+environments, branches or what differs. Production shows nothing at all, not
+even an empty slot (technical-plan.md D75).
+
+- Rejected: *You are on the dev environment; data here may be reset.* An
+  explanation nobody acts on (principles 8 and 12).
+- Accepted: *Test version*, styled like the Alpha badge but amber so the two
+  are not read as one.
+
 ## Voice
 
 - Second person, present tense. "Your experience", "pick", "explore".

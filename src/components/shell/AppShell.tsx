@@ -61,7 +61,12 @@ function nowMs(): number {
   return Date.now();
 }
 
-export default function AppShell() {
+export interface AppShellProps {
+  /** The test-version marker from `testVersionLabel`, read on the server (D75). */
+  testVersion: string | null;
+}
+
+export default function AppShell({ testVersion }: AppShellProps) {
   const router = useRouter();
   const [state, setState] = useState<SessionState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -265,6 +270,7 @@ export default function AppShell() {
           profileOpen={drawerOpen}
           onNavigate={onNavigate}
           onToggleProfile={() => setDrawerOpen((open) => !open)}
+          testVersion={testVersion}
         />
         {drawerOpen && state !== null ? (
           <ProfileDrawer
