@@ -2,7 +2,7 @@
 
 Production URL: `https://climate-job-search.vercel.app`
 
-Dev URL: `https://<dev-domain>` <!-- 2i.6 fills in --> (see "Dev and prod")
+Dev URL: `https://climate-job-search-dev.vercel.app`, behind Vercel Authentication (see "Dev and prod")
 
 Status, 2026-11-25: deployed. Supabase project `thqugwlqlpflgtndymus` has
 the migrations and the RLS shape; the production domain serves `phase-2d`
@@ -40,7 +40,7 @@ them. They share the Vercel project and the code, and nothing else.
 | | Production | Dev |
 |---|---|---|
 | Branch | `main` | `dev` |
-| Domain | `climate-job-search.vercel.app` | `<dev-domain>` <!-- 2i.6 fills in: climate-job-search-dev.vercel.app if free -->, assigned to the `dev` branch in the same Vercel project |
+| Domain | `climate-job-search.vercel.app` | `climate-job-search-dev.vercel.app`, assigned to the `dev` branch in the same Vercel project |
 | Supabase project | `thqugwlqlpflgtndymus` | `eblogjltdvztzpbhikme`, a separate project |
 | Vercel environment variables | Production | Preview, which every PR preview also uses |
 | Access codes | its own | its own |
