@@ -55,6 +55,9 @@ in each phase's table. Every phase also starts with your kickoff prompt
 - **2c.6 (before it runs, not urgent):** decide how the Climatebase job
   list reaches the repo. The PRD forbids scraping Climatebase, so no worker
   may fetch it; the step is written for a list you supply.
+- **Phase 2j (after Phase 2c, not urgent):** nothing to do yet; keep
+  running `/ux-review` locally by hand. When it starts, 2j.3 (the cloud
+  environment) and G2j are yours.
 
 ## Goal
 
@@ -95,7 +98,10 @@ letters. Phase 2h (roles as occupations) was planned and built on
 2026-11-27 after the `phase-2e` merge; it waits at G2h.1 and has to land
 before 2f.3 freezes the discovered profiles. Phase 2i (dev and prod
 environments, D75) was planned on 2026-11-30 once fellows were using
-`main`; later phases branch from `dev` and merge into it.
+`main`; later phases branch from `dev` and merge into it. Phase 2j (agent
+browser runs against dev from a cloud session) was noted on 2026-12-03 and
+starts after Phase 2c, when expected outputs for test resumes can be
+written.
 
 ### Phase 0 — Foundations `[DONE]`
 
@@ -658,6 +664,30 @@ one run costs about $0.30 on a dev code.
 Not in 2i, by decision: branch protection rules on GitHub; a CI pipeline;
 copying production's codes, totals or usage rows into dev; any way to move
 a profile between the two sites; a third environment.
+
+### Phase 2j — Agent browser runs in the cloud `[TODO: after Phase 2c]`
+
+Agreed 2026-12-03. **In plain terms:** Claude drives the isolated
+Playwright browser against the hosted dev site from a Claude Code cloud
+session (claude.ai/code), so a UX review of a release runs on a fresh
+cloud machine instead of your laptop. Scheduled after Phase 2c: once the
+O*NET-based data is in, it is clear what results a test resume should
+produce, so the test data and its expected outputs are written then.
+Until then you run `/ux-review` locally by hand.
+
+**Dev only.** Production gets no agent runs: the agent types the access
+code into its transcript, and every production call adds a row to the
+testers' `llm_usage`. A deterministic smoke test after each deploy
+(GitHub Actions, no model calls) was discussed on 2026-12-03 and is not
+in this phase.
+
+| Step | What | Who | Done when | Status |
+|---|---|---|---|---|
+| 2j.1 | Test data: fictional resumes (no real individual, D6), each with the outputs it should produce (areas of expertise, fields, roles), written against the reference data from 2c. Committed, so a cloud clone has them; real resumes in `userdata/` never leave your machine. If 2f.3's corpus exists by then, extend it under `evals/profiles/` rather than build a second one | Claude (Fable) drafts; **`YOU`** review the expected outputs | Resumes and expected outputs committed; each resume passes `try:cards` | `[TODO]` |
+| 2j.2 | Playwright MCP in a committed `.mcp.json` (project scope; cloud sessions load it, local `claude mcp add` registrations do not carry over): `--isolated --headless`, allowed origins `http://localhost:3000` and `https://climate-job-search-dev.vercel.app`, and `--executable-path` to the cloud machine's preinstalled Chrome if it is not found by itself. CLAUDE.md "Looking at the UI" updated | Claude (Opus) | Locally, the browser still opens only those two origins | `[TODO]` |
+| 2j.3 | The cloud environment, in claude.ai: personal, not shared (its variables are readable by everyone who uses it); network access Limited, with the dev domain under Allowed domains; a dev access code (`codes:add --cap 5` against dev) as an environment variable. Dev stays behind Vercel Authentication (decisions.md 2026-12-03-default-3), so this step also decides how the cloud browser gets past it (candidate: Vercel's Protection Bypass for Automation), recorded as a decision | **`YOU`**, with Claude giving the clicks one screen at a time | A cloud session reaches the dev gate and a dev code enters | `[TODO]` |
+| 2j.4 | `/ux-review` gains a dev-URL mode: runs against the dev domain with the 2j.1 test data instead of a `userdata/` resume, and compares what each screen shows with the expected outputs. Report only, as now | Claude (Opus) | One cloud run writes `docs/ux-review-<date>.md` | `[TODO]` |
+| G2j | Run `/ux-review` against dev from a cloud session and review the report | **`YOU`** | Report reviewed; the run cost recorded here | `[TODO]` |
 
 ### Phase 3 — Evaluation and pilot readiness `[TODO]`
 
