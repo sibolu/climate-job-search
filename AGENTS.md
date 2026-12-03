@@ -69,8 +69,8 @@ sit beside the file they cover and go with it.
 **Rules for a scoped session:**
 
 - **Work only in your own checkout.** If it does not exist, create it from
-  the integration branch (`dev` once D75 has cut it, `main` until then):
-  `git worktree add ../climate-job-search-frontend -b frontend/<topic> <integration>`,
+  `dev`:
+  `git worktree add ../climate-job-search-frontend -b frontend/<topic> origin/dev`,
   then `pnpm install`. Gitignored files do not come along: copy
   `.env.local`, `.claude/settings.local.json` and, for `/ux-review`,
   `userdata/` from the repo root. If the session was started in another
@@ -78,13 +78,14 @@ sit beside the file they cover and go with it.
   files from elsewhere.
 - **A change outside your scope is not yours to make.** Say what is needed
   and stop on that point. The owning session (or a default one) makes it,
-  it merges to the integration branch first, and you pull it in. This is
+  it merges to `dev` first, and you pull it in. This is
   the order for a `profile.md` format change or a changed signature in
   `profile.ts`, `turn.ts`, `workspace.ts` or `session.ts`: backend first,
   front-end after.
-- **Short branches, one PR each** into the integration branch via `gh`.
+- **Short branches, one PR each** into `dev` via `gh`
+  (`gh pr create --base dev`).
   Start each session, and continue after any other PR merges, with
-  `git fetch && git merge origin/<integration>`. After your PR merges, cut
+  `git fetch && git merge origin/dev`. After your PR merges, cut
   the next `<scope>/<topic>` branch in the same worktree.
 - **Shared documents are add-only.** In `PLAN.md`, add your own phase
   section, your own rows and your own bullets under "Waiting on you"; in
@@ -109,13 +110,22 @@ sit beside the file they cover and go with it.
 ## Operating agreement for autonomous runs
 
 - **Kickoff prompt:** `Execute Phase N per PLAN.md. Commit each step on
-  branch phase-N. Stop at the gate.` Nothing else is needed.
+  branch phase-N. Stop at the gate.` Nothing else is needed. The phase
+  branch is cut from `dev`, never from `main`:
+  `git fetch && git checkout -b phase-N origin/dev`.
 - **The orchestrator does not ask mid-phase.** Ambiguities are resolved by
   the defaults in the technical plan and stated in the gate report.
 - **The user reviews at gates, not steps.** Each gate produces a short
   report in the format from the user's global CLAUDE.md: action line first,
   1–3 sentence summary, gotchas under `FYI (no action needed):`.
-- **Branch per phase, PR per phase** via `gh`. Merging is the user's call.
+- **Branch per phase, PR per phase** via `gh`, into `dev`:
+  `gh pr create --base dev`. GitHub's default branch stays `main`, so
+  `--base dev` is required. Merging is the user's call.
+- **`main` is production; work lands on `dev`** (decisions.md D75). A
+  release is a `dev` → `main` PR merged with a merge commit, never
+  squashed, and is the user's call. An urgent production fix is a branch
+  from `main` with a PR into `main`, then `main` is merged back into `dev`
+  the same day. The commands are in `docs/deploy.md`, "Dev and prod".
 - **Every step ends in one commit** with `pnpm test`, `pnpm lint` and
   `pnpm build` passing.
 - **Never run a gate review and a phase execution in the same session.**
@@ -144,8 +154,10 @@ and commits.
   `run_in_background` for parallel steps, `isolation: worktree` whenever two
   workers run at once. Parallel only when file ownership is disjoint; the
   orchestrator merges.
-- Worktrees branch from `main`, not the phase branch (D33): the brief tells
-  the worker to `git checkout -b <step> phase-N` first. Remove worktrees and
+- The harness creates Agent worktrees from `main` (GitHub's default
+  branch), not from the phase branch (D33), so the brief tells the worker to
+  `git checkout -b <step> phase-N` first. This is only where the worktree
+  starts; the phase branch itself comes from `dev`. Remove worktrees and
   their branches right after merging; `.claude/**` is ESLint-ignored because
   a leftover worktree is a full checkout.
 - Sequential steps run on the phase branch with no worktree.

@@ -163,8 +163,8 @@ D67); it reads no table directly: since docs/decisions.md D61 discovery
 works from the model's knowledge alone.
 The three reference tables, `pnpm seed` and `pnpm db:check-rls` stay, for the
 evaluation's catalogue arm (`pnpm try:discover --catalogue`); Phase 2c's
-researched data still lands in `data/*.yaml`. Hosted setup is in
-`docs/deploy.md`.
+researched data still lands in `data/*.yaml`. Hosted setup (production and
+dev) is in `docs/deploy.md`.
 
 Local development runs the whole stack in Docker through the Supabase CLI —
 nothing here is ever pointed at a remote project.
