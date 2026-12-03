@@ -56,10 +56,13 @@ never set in Production.
 `SUPABASE_SECRET_KEY` and `ACCESS_CODE` are set in neither (First deploy,
 step 3).
 
-Vercel Authentication stays on for the project. The dev domain alone is a
-Deployment Protection Exception, so testers reach it without a Vercel login
-while other previews still need one. The app's access-code gate still
-covers every path on dev.
+Vercel Authentication stays on for the project, dev domain included
+(decisions.md 2026-12-03-default-3): dev is for the operator alone, who is
+logged in to Vercel. Anyone else gets Vercel's login page before the app.
+Behind it, the app's access-code gate still covers every path on dev, so
+the operator also needs a dev code. Checks from a terminal cannot reach
+dev: `curl` gets a 302 to `vercel.com/sso-api`, which is the expected
+answer.
 
 **What follows from the split:**
 
@@ -68,9 +71,9 @@ covers every path on dev.
   with its own `PASSCODE_COOKIE_SECRET`.
 - Testing never moves a fellow's total and never adds a production
   `llm_usage` row.
-- A tester switches by opening the other URL and typing the other code.
-  The profile lives in the browser per site, so dev starts empty: pasting
-  the resume again there starts a dev profile.
+- Switching means opening the other URL and typing the other code. The
+  profile lives in the browser per site, so dev starts empty: pasting the
+  resume again there starts a dev profile.
 
 **The marker.** With `APP_ENV=dev`, the gate and the nav show "Test
 version" (`testVersionLabel` in `src/lib/screens.ts`). Both pages are
@@ -140,15 +143,23 @@ A release is a `dev` → `main` PR, and merging it is the user's call.
 `main`. Merge `main` back into `dev` the same day
 (`gh pr create --base dev --head main`, merged with `--merge`).
 
-### Fallback: a second Vercel project
+### If testers ever need dev
 
-Only if the plan does not offer a Deployment Protection Exception: a second
-Vercel project on the same repo whose production branch is `dev`, with the
-dev domain as its production domain. A project's production domain is never
-behind Vercel Authentication, so no protection setting changes, and the
-branch rules above stay the same. The cost is environment variables kept in
-two projects, and in that project `APP_ENV=dev` goes in its Production
-environment. That is why the marker reads `APP_ENV`, not `VERCEL_ENV`.
+Not now: opening dev to anyone without a Vercel login is the operator's
+explicit decision, never a default. If it is made, two ways exist, and
+either leaves only the access-code gate in front of dev, as in production:
+
+- **A Deployment Protection Exception** for the dev domain (project
+  Settings, Deployment Protection; available on all plans). In 2i.6 one
+  was added before the domain had a deployment and never took effect, and
+  it was then removed; add it only after `dev` has a Ready deployment on
+  the domain, and check with `curl` that `/enter` answers 200.
+- **A second Vercel project** on the same repo whose production branch is
+  `dev`, with the dev domain as its production domain. A project's
+  production domain is never behind Vercel Authentication. The cost is
+  environment variables kept in two projects, and there `APP_ENV=dev` goes
+  in its Production environment. That is why the marker reads `APP_ENV`,
+  not `VERCEL_ENV`.
 
 ## First deploy
 

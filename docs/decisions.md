@@ -1365,7 +1365,9 @@ Taken by default; say so to change one.
       PR preview uses the same dev values. No production value is ever
       set in the Preview environment.
       (2026-12-03: the Anthropic key is the exception, shared with
-      production; see 2026-12-03-default-2.)
+      production; see 2026-12-03-default-2. The Deployment Protection
+      Exception was dropped: dev stays behind Vercel Authentication; see
+      2026-12-03-default-3.)
     - **Migrations reach dev first.** A new migration is pushed to the dev
       project when its phase PR merges into `dev`, and to production as a
       step of the release, before the `dev` → `main` merge.
@@ -1481,6 +1483,30 @@ separate Console workspace with a monthly spend limit.
 - **Rejected:** a dev key from a separate workspace (D75 as first
   written: a second key to create, store and rotate, for a cost that the
   per-code caps already bound).
+
+#### 2026-12-03-default-3 — Dev stays behind Vercel's login, for the operator alone
+
+The user's decision, at 2i.6: no testers on dev for now. Changes D75,
+which listed the dev domain as a Deployment Protection Exception so that
+testers without a Vercel account could reach it.
+
+- **No exception.** Vercel Authentication covers the dev domain like every
+  other preview. The operator, logged in to Vercel, reaches dev and then
+  the app's access-code gate with a dev code. Nobody else reaches the app
+  on dev at all.
+- **Opening dev to others is an explicit decision**, never a default or a
+  convenience for scripts or agents. If it is made later, the two ways are
+  in `docs/deploy.md`, "If testers ever need dev".
+- **Consequences.** G2i.1 checks that dev asks for a Vercel login rather
+  than that it does not; `curl` from a terminal gets Vercel's login
+  redirect, so Claude cannot run the gate checks against dev and the
+  operator runs them in a browser. 2i.7 issues one dev code.
+- **Observed on the way:** an exception added while the domain had no
+  deployment showed "not found in project", and after the `dev`
+  deployment the warning cleared but the domain stayed protected. It was
+  removed rather than diagnosed.
+- **Rejected:** keeping the exception (it opens dev to anyone with a dev
+  code, which nobody needs yet).
 
 ### frontend
 
