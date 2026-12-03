@@ -1364,6 +1364,8 @@ Taken by default; say so to change one.
       never moves a fellow's total or adds a production usage row. Every
       PR preview uses the same dev values. No production value is ever
       set in the Preview environment.
+      (2026-12-03: the Anthropic key is the exception, shared with
+      production; see 2026-12-03-default-2.)
     - **Migrations reach dev first.** A new migration is pushed to the dev
       project when its phase PR merges into `dev`, and to production as a
       step of the release, before the `dev` → `main` merge.
@@ -1455,6 +1457,30 @@ history of how they were reached.
   written, earlier the same day: it leaves gaps, runs out, and adds
   nothing a date does not); taking the next free number at merge time (a
   decision told to the user under one number could land under another).
+
+#### 2026-12-03-default-2 — Dev shares production's Anthropic key
+
+The user's decision, at 2i.6: one Anthropic key is less to manage than
+two. Changes one point of D75, which gave dev its own key from a
+separate Console workspace with a monthly spend limit.
+
+- **`ANTHROPIC_API_KEY` is set for Production and Preview with the same
+  value.** Every other variable stays split as D75 says: Preview has its
+  own Supabase project, publishable key, `PASSCODE_COOKIE_SECRET` and
+  `APP_ENV=dev`.
+- **What still holds.** Dev spend is metered per dev access code in the
+  dev project's `access_codes`, and its usage rows land in dev's
+  `llm_usage`, so a test never moves a fellow's total or adds a
+  production row. Codes, cookies and databases remain separate.
+- **What is given up.** Dev calls count against the production
+  workspace's spend limit and show in the same Console usage, so the
+  organisation-level limit is the only backstop shared by both, and a
+  runaway dev cost could reach production's limit before a dev code's
+  cap stops it (the cap overshoots by at most the calls in flight,
+  CLAUDE.md "Per-code budget"). Rotating the key rotates it for both.
+- **Rejected:** a dev key from a separate workspace (D75 as first
+  written: a second key to create, store and rotate, for a cost that the
+  per-code caps already bound).
 
 ### frontend
 

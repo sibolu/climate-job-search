@@ -45,11 +45,14 @@ them. They share the Vercel project and the code, and nothing else.
 | Vercel environment variables | Production | Preview, which every PR preview also uses |
 | Access codes | its own | its own |
 
-Preview holds dev values only: the dev Supabase URL and publishable key,
-its own `PASSCODE_COOKIE_SECRET`, its own `ANTHROPIC_API_KEY` from a
-separate Anthropic Console workspace with a monthly spend limit,
-`APP_ENV=dev` and `ENABLE_EXPERIMENTAL_COREPACK=1`. No production value is
-ever set in Preview, and `APP_ENV` is never set in Production.
+Preview holds dev values: the dev Supabase URL and publishable key, its
+own `PASSCODE_COOKIE_SECRET`, `APP_ENV=dev` and
+`ENABLE_EXPERIMENTAL_COREPACK=1`. The one shared value is
+`ANTHROPIC_API_KEY`, set for both Production and Preview
+(decisions.md 2026-12-03-default-2): dev calls count against the same
+Console spend limit, while each dev code's cap still bounds what dev can
+spend. No other production value is set in Preview, and `APP_ENV` is
+never set in Production.
 `SUPABASE_SECRET_KEY` and `ACCESS_CODE` are set in neither (First deploy,
 step 3).
 
