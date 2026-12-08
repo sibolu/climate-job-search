@@ -89,6 +89,7 @@ Node 24, pnpm 12 (pinned via `packageManager` in `package.json`).
 | `pnpm try:explore <profile.md> <fieldId> [out.md]` | Stage 2.2 live: field drill-down; non-zero if any blocked host was fetched or cited |
 | `pnpm try:queries <profile.md> [out.md] [--tick R1,R4] [--revise]` | Stage 2b.8 live: one LinkedIn query per selected role across all fields (decisions.md D47); non-zero unless every selected role has one live query naming it. `--tick` ticks those roles first, as the Roles screen would; `--revise` then revises from a scripted "bad fit" feedback |
 | `pnpm research:check-links [path…]` | Phase 2c: every URL in `docs/research/**/*.md` (or the paths given) is requested once; non-zero if one is on a blocked domain or does not resolve; 401/403/429 are reported as refused, not failed (decisions.md D59) |
+| `pnpm research:sync` | Copy the O*NET research summary (`findings.md`, `prioritized_data.csv`) from the public `sibolu/onet-explore` repo at `main` into `docs/research/onet/`, with a `SOURCE` file naming the commit. One-way: edit those files in that repo, never here. Run it before O*NET work and commit the result (decisions.md 2026-12-08-backend-1) |
 
 `pnpm test`, `pnpm lint`, and `pnpm build` must all pass before a step is
 committed. `next typegen` runs first in `typecheck` because Next generates the
