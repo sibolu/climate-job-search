@@ -102,6 +102,8 @@ Give each session its own checkout; never run two in the repo root.
    Front-end never resets the local database; a reset wipes every
    checkout's access code.
 
+What a backend session owns and may change: [AGENTS.md](AGENTS.md), backend column.
+
 Full rules: [AGENTS.md](AGENTS.md), "Session types".
 
 ## Documents
