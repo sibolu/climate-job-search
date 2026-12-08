@@ -1515,3 +1515,18 @@ Decided in a front-end session. Append at the end of this section.
 ### backend
 
 Decided in a backend session. Append at the end of this section.
+
+#### 2026-12-08-backend-1 — O*NET research is pulled one-way by `pnpm research:sync`
+
+- **Why:** the O*NET exploration lives in its own repo
+  (`sibolu/onet-explore`, public) and is too dense to bring in; the backend
+  needs only its two summary files, `findings.md` and
+  `prioritized_data.csv`. `pnpm research:sync` copies them at the tip of
+  `main` into `docs/research/onet/`, with a `SOURCE` file naming the commit,
+  and the copy is committed so `git diff` shows what changed. One-way:
+  nothing here writes to that repo, and the copies are never edited here.
+  The spreadsheet is exported as CSV on the research side so agents read it
+  cheaply and git can diff it.
+- **Rejected:** a git submodule (pulls the whole dense repo, awkward across
+  worktrees); a symlink (works only on one machine); a GitHub Action
+  pushing into this repo (needs a cross-repo write token).
