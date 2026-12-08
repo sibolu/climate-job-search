@@ -53,3 +53,6 @@ next-env.d.ts
 # Superseded research kept for reading (Phase 2c.1 source survey): local only.
 # The committed copy is in git history at 9bad65f.
 /docs/archive/
+
+# Demo presentation material (deck, screenshots, build script): local only
+/demo/
