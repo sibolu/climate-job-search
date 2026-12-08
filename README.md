@@ -81,6 +81,31 @@ Checks: `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm build`. The
 full command list, environment variables and repo conventions are in
 [CLAUDE.md](CLAUDE.md).
 
+## Several Claude sessions at once
+
+Give each session its own checkout; never run two in the repo root.
+
+| Session | Open this folder | Branch | Dev server |
+|---|---|---|---|
+| front-end | `../climate-job-search-frontend` | `frontend/<topic>` | `pnpm dev -p 3001` |
+| backend | `../climate-job-search-backend` | `backend/<topic>` | `pnpm dev -p 3002` |
+
+1. Open the folder in its own window and start with "front-end" or
+   "backend". If it does not exist yet, the session creates it from
+   `origin/dev` and copies `.env.local` across.
+2. Tell it: sync with `dev`, then branch. New task:
+   `git fetch && git checkout -b <scope>/<topic> origin/dev`. Continuing
+   an open branch: `git fetch && git merge origin/dev`.
+3. One PR per branch into `dev` (`gh pr create --base dev`). After any PR
+   merges, the other session merges `origin/dev` again.
+4. Changes that span both: backend merges first, front-end pulls it in.
+   Front-end never resets the local database; a reset wipes every
+   checkout's access code.
+
+What a backend session owns and may change: [AGENTS.md](AGENTS.md), backend column.
+
+Full rules: [AGENTS.md](AGENTS.md), "Session types".
+
 ## Documents
 
 - [PRD.md](PRD.md): the problem, the hypothesis, hard constraints, how
