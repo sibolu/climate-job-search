@@ -7,12 +7,12 @@ import {
   interestPills,
   pendingStatusLine,
   INTEREST_NOTE,
-  QUESTION_LABELS,
+  INTEREST_QUESTION,
   FIND_ROLES_PILL,
   appendLogLines,
-  composeStartText,
   currentScreen,
   formatElapsed,
+  highlightsFromText,
   NAV_LABELS,
   NAV_STEPS,
   navStepEnabled,
@@ -28,13 +28,14 @@ import {
   sourceLabel,
   writeSearchesLabel,
   MAX_LOG_LINES,
+  resumeProblem,
   resumeView,
 } from "./screens";
-import { CLIMATE_AREAS } from "./elicit";
+import { CLIMATE_AREAS } from "./climate-areas";
 import {
   emptyProfile,
   setClimateInterests,
-  setInputs,
+  setResumeInput,
   upsertCard,
   type Card,
   type Field,
@@ -42,13 +43,12 @@ import {
   type Query,
   type Role,
 } from "./profile";
+import { MAX_MESSAGE_CHARS } from "./session";
 
 function card(patch: Partial<Card> = {}): Omit<Card, "id"> & { id?: string } {
   return {
     title: "Grid analyst",
-    situation: "s",
-    actions: "a",
-    results: "r",
+    highlights: ["Modelled grid load"],
     skills: ["modelling"],
     excluded: false,
     extra: {},
@@ -58,23 +58,23 @@ function card(patch: Partial<Card> = {}): Omit<Card, "id"> & { id?: string } {
 
 function answered(): Profile {
   const p = upsertCard(emptyProfile(), card());
-  return setClimateInterests(p, ["Energy"], "stated");
+  return setClimateInterests(p, ["Energy"]);
 }
 
 describe("currentScreen", () => {
-  it("is resume with no cards, even while busy", () => {
+  it("is resume with no cards", () => {
     expect(currentScreen({ hasCards: false, hasFields: false, busy: false })).toBe("resume");
-    expect(currentScreen({ hasCards: false, hasFields: false, busy: true })).toBe("resume");
     expect(
-      currentScreen({ hasCards: false, hasFields: false, busy: false, view: "highlights" }),
+      currentScreen({ hasCards: false, hasFields: false, busy: false, view: "experience" }),
     ).toBe("resume");
   });
 
-  it("is highlights once cards exist and no fields do", () => {
-    expect(currentScreen({ hasCards: true, hasFields: false, busy: false })).toBe("highlights");
+  it("is experience once cards exist and no fields do", () => {
+    expect(currentScreen({ hasCards: true, hasFields: false, busy: false })).toBe("experience");
   });
 
-  it("is pending whenever a turn is in flight behind existing cards", () => {
+  it("is pending whenever a turn is in flight, cards or not", () => {
+    expect(currentScreen({ hasCards: false, hasFields: false, busy: true })).toBe("pending");
     expect(currentScreen({ hasCards: true, hasFields: false, busy: true })).toBe("pending");
     expect(currentScreen({ hasCards: true, hasFields: true, busy: true })).toBe("pending");
     expect(
@@ -89,40 +89,42 @@ describe("currentScreen", () => {
   it("resolves each navigated view once it is reached", () => {
     const all = { hasCards: true, hasFields: true, busy: false, hasQueries: true };
     expect(currentScreen({ ...all, view: "resume" })).toBe("resume");
-    expect(currentScreen({ ...all, view: "highlights" })).toBe("highlights");
+    expect(currentScreen({ ...all, view: "experience" })).toBe("experience");
     expect(currentScreen({ ...all, view: "roles" })).toBe("roles");
     expect(currentScreen({ ...all, view: "searches" })).toBe("searches");
   });
 
-  it("keeps Highlights reachable after fields exist", () => {
-    const input = { hasCards: true, hasFields: true, busy: false, view: "highlights" as const };
-    expect(currentScreen(input)).toBe("highlights");
+  it("keeps Skills & experience reachable after fields exist", () => {
+    const input = { hasCards: true, hasFields: true, busy: false, view: "experience" as const };
+    expect(currentScreen(input)).toBe("experience");
   });
 
   it("falls back when the navigated view is not reached yet", () => {
     const early = { hasCards: true, hasFields: false, busy: false };
-    expect(currentScreen({ ...early, view: "roles" })).toBe("highlights");
-    expect(currentScreen({ ...early, view: "searches" })).toBe("highlights");
+    expect(currentScreen({ ...early, view: "roles" })).toBe("experience");
+    expect(currentScreen({ ...early, view: "searches" })).toBe("experience");
     expect(currentScreen({ ...early, hasFields: true, view: "searches" })).toBe("roles");
   });
 });
 
 describe("nav", () => {
   it("lists four steps without numbers", () => {
-    expect(NAV_STEPS).toEqual(["resume", "highlights", "roles", "searches"]);
+    expect(NAV_STEPS).toEqual(["resume", "experience", "roles", "searches"]);
     expect(NAV_STEPS.map((step) => NAV_LABELS[step])).toEqual([
       "Resume",
-      "Highlights",
+      "Skills & experience",
       "Roles",
       "Searches",
     ]);
   });
 
-  it("maps each screen onto its step, pending onto Roles", () => {
+  it("maps each screen onto its step, and pending onto the run's goal (Roles by default)", () => {
     expect(navStepFor("resume")).toBe("resume");
-    expect(navStepFor("highlights")).toBe("highlights");
+    expect(navStepFor("experience")).toBe("experience");
     expect(navStepFor("roles")).toBe("roles");
     expect(navStepFor("pending")).toBe("roles");
+    expect(navStepFor("pending", "experience")).toBe("experience");
+    expect(navStepFor("roles", "experience")).toBe("roles");
   });
 
   it("always enables Resume", () => {
@@ -133,40 +135,25 @@ describe("nav", () => {
 
   it("disables steps the person has not reached", () => {
     const none = { hasCards: false, hasFields: false, busy: false };
-    expect(navStepEnabled("highlights", none)).toBe(false);
+    expect(navStepEnabled("experience", none)).toBe(false);
     const early = { hasCards: true, hasFields: false, busy: false };
-    expect(navStepEnabled("highlights", early)).toBe(true);
+    expect(navStepEnabled("experience", early)).toBe(true);
     expect(navStepEnabled("roles", early)).toBe(false);
     expect(navStepEnabled("searches", early)).toBe(false);
     expect(navStepEnabled("roles", { ...early, hasFields: true })).toBe(true);
-    expect(navStepEnabled("highlights", { ...early, hasFields: true })).toBe(true);
-  });
-});
-
-describe("composeStartText", () => {
-  it("appends the notes under a Notes: label", () => {
-    expect(composeStartText("  resume text  ", " no relocation ")).toBe(
-      "resume text\n\nNotes:\nno relocation",
-    );
-  });
-
-  it("omits the block when notes are empty", () => {
-    expect(composeStartText("resume text", "   ")).toBe("resume text");
+    expect(navStepEnabled("experience", { ...early, hasFields: true })).toBe(true);
   });
 });
 
 describe("resumeView", () => {
-  it("is the entry form before any card, prefilled from the stored inputs", () => {
-    expect(resumeView(emptyProfile())).toEqual({ kind: "entry", resume: "", notes: "" });
-    const typed = setInputs(emptyProfile(), { resume: "Grid analyst", notes: "Remote" });
-    expect(resumeView(typed)).toEqual({ kind: "entry", resume: "Grid analyst", notes: "Remote" });
+  it("is the entry form before any card, prefilled from the stored resume", () => {
+    expect(resumeView(emptyProfile())).toEqual({ kind: "entry", resume: "" });
+    expect(resumeView(setResumeInput(emptyProfile(), "Grid analyst"))).toEqual({ kind: "entry", resume: "Grid analyst" });
   });
 
-  it("shows the stored resume once cards exist, and the notes only when there are any", () => {
-    const read = setInputs(upsertCard(emptyProfile(), card()), { resume: "Grid analyst", notes: "" });
+  it("shows the stored resume once cards exist", () => {
+    const read = setResumeInput(upsertCard(emptyProfile(), card()), "Grid analyst");
     expect(resumeView(read)).toEqual({ kind: "stored", resume: "Grid analyst" });
-    const withNotes = setInputs(read, { resume: "Grid analyst", notes: "Remote" });
-    expect(resumeView(withNotes)).toEqual({ kind: "stored", resume: "Grid analyst", notes: "Remote" });
   });
 
   it("says the resume was not stored for a profile saved before inputs were kept", () => {
@@ -174,35 +161,69 @@ describe("resumeView", () => {
   });
 });
 
+describe("resumeProblem", () => {
+  it("asks for text when the box is empty or blank", () => {
+    expect(resumeProblem("")).toMatch(/^Paste/);
+    expect(resumeProblem(" \n\t ")).toMatch(/^Paste/);
+  });
+
+  it("names the length and the limit when the paste is too long", () => {
+    const problem = resumeProblem("x".repeat(MAX_MESSAGE_CHARS + 1));
+    expect(problem).toContain((MAX_MESSAGE_CHARS + 1).toLocaleString("en-US"));
+    expect(problem).toContain(MAX_MESSAGE_CHARS.toLocaleString("en-US"));
+  });
+
+  it("is undefined for a usable paste, at the limit included", () => {
+    expect(resumeProblem("Grid analyst")).toBeUndefined();
+    expect(resumeProblem(`  ${"x".repeat(MAX_MESSAGE_CHARS)}  `)).toBeUndefined();
+  });
+});
+
+describe("highlightsFromText", () => {
+  it("gives one highlight per line, dropping bullet marks and blank lines", () => {
+    expect(highlightsFromText("- Led the crew\n\n  * Cut costs, by 30%  \n• Wrote grants\nPlain line")).toEqual([
+      "Led the crew",
+      "Cut costs, by 30%",
+      "Wrote grants",
+      "Plain line",
+    ]);
+  });
+
+  it("keeps a hyphen that is not a bullet mark, and returns nothing for blank text", () => {
+    expect(highlightsFromText("-5% churn\nCross-functional work")).toEqual(["-5% churn", "Cross-functional work"]);
+    expect(highlightsFromText(" \n ")).toEqual([]);
+  });
+});
+
 describe("the interest question", () => {
   it("lists the six areas in order, none pressed on a new profile", () => {
     const pills = interestPills(emptyProfile());
-    expect(pills.map((pill) => pill.value)).toEqual([...CLIMATE_AREAS]);
+    expect(pills.map((pill) => pill.area)).toEqual([...CLIMATE_AREAS]);
     expect(pills.some((pill) => pill.pressed)).toBe(false);
   });
 
   it("presses every picked area, matching case-insensitively", () => {
-    const p = setClimateInterests(emptyProfile(), ["energy", "carbon removal"], "stated");
-    const pressed = interestPills(p).filter((pill) => pill.pressed).map((pill) => pill.value);
+    const p = setClimateInterests(emptyProfile(), ["energy", "carbon removal"]);
+    const pressed = interestPills(p).filter((pill) => pill.pressed).map((pill) => pill.area);
     expect(pressed).toEqual(["Energy", "Carbon Removal"]);
   });
 
   it("asks in plain words and says picks rank, never filter", () => {
-    expect(QUESTION_LABELS.climateInterests).toBe("Which area of climate work interests you most?");
+    expect(INTEREST_QUESTION).toBe("Which areas of climate work interest you?");
     expect(INTEREST_NOTE).toMatch(/still appear/);
   });
 });
 
 describe("findRolesGate", () => {
   it("needs at least one active card", () => {
-    const p = setClimateInterests(emptyProfile(), ["Energy"], "stated");
+    const p = setClimateInterests(emptyProfile(), ["Energy"]);
     expect(findRolesGate(p)).toEqual({
       enabled: false,
-      note: "Include at least one highlight above first.",
+      note: "Include at least one experience above first.",
     });
   });
 
-  it("opens with a highlight and no answer", () => {
+  it("opens with an experience and no answer", () => {
     const p = upsertCard(emptyProfile(), card());
     expect(findRolesGate(p)).toEqual({
       enabled: true,
@@ -210,7 +231,7 @@ describe("findRolesGate", () => {
     });
   });
 
-  it("opens with a highlight and an answer", () => {
+  it("opens with an experience and an answer", () => {
     expect(findRolesGate(answered()).enabled).toBe(true);
   });
 
@@ -312,7 +333,7 @@ function withFields(fields: Field[], roles: Role[] = [], queries: Query[] = []):
 }
 
 function card2(id: string, title: string): Card {
-  return { id, title, situation: "s", actions: "a", results: "r", skills: [], excluded: false, extra: {} };
+  return { id, title, highlights: ["h"], skills: [], excluded: false, extra: {} };
 }
 
 describe("citationsToTitles", () => {
@@ -326,7 +347,7 @@ describe("citationsToTitles", () => {
   });
 
   it("never leaves a raw id for an unknown card and leaves other text alone", () => {
-    expect(citationsToTitles(p, "C7 shows it")).toBe("one of your highlights shows it");
+    expect(citationsToTitles(p, "C7 shows it")).toBe("one of your experiences shows it");
     expect(citationsToTitles(p, "CO2 and ABC1 stay")).toBe("CO2 and ABC1 stay");
   });
 });

@@ -9,23 +9,19 @@
  * renders. Nothing returned carries a raw id (`C1`, `F2`, `R3`, `Q4`) or a
  * schema key name.
  *
- * Browser-safe: imports only `profile.ts`, `workspace.ts` and `elicit.ts`.
+ * Browser-safe: imports only `profile.ts` and `workspace.ts`.
  */
 
-import { isOpenToSuggestions, PREFERENCE_LABELS } from "./elicit";
-import { activeSkills, type PreferenceSource, type Profile } from "./profile";
+import { activeSkills, type Profile } from "./profile";
 import { liveQueryForRole, selectedRoles } from "./workspace";
 
 /** The filename for the raw `profile.md` download. */
 export const PROFILE_MD_FILENAME = "profile.md";
 
 export interface PreferenceLine {
-  /** Plain label, e.g. "Location". Never a key name. */
+  /** Plain label, e.g. "Climate interests". Never a key name. */
   label: string;
   value: string;
-  source: PreferenceSource;
-  /** "You said this" or "Inferred from your experience". */
-  sourceText: string;
 }
 
 export interface SkillLine {
@@ -34,9 +30,9 @@ export interface SkillLine {
   excluded: boolean;
 }
 
-export interface HighlightLine {
+export interface ExperienceLine {
   title: string;
-  /** Excluded highlights stay listed so the drawer can strike them through. */
+  /** Excluded experiences stay listed so the drawer can strike them through. */
   excluded: boolean;
 }
 
@@ -63,51 +59,18 @@ export interface SummarySection<T> {
 export interface ProfileSummary {
   preferences: SummarySection<PreferenceLine>;
   skills: SummarySection<SkillLine>;
-  highlights: SummarySection<HighlightLine>;
+  experience: SummarySection<ExperienceLine>;
   selectedRoles: SummarySection<SelectedRoleLine>;
   searches: SummarySection<SearchLine>;
 }
 
-/** Labels that read more naturally than the `profile.md` key labels. */
-const LABEL_OVERRIDES: Partial<Record<keyof typeof PREFERENCE_LABELS, string>> = {
-  retrainingAppetite: "Openness to retraining",
-};
-
-const SOURCE_TEXT: Record<PreferenceSource, string> = {
-  stated: "You said this",
-  inferred: "Inferred from your experience",
-};
-
-function prefLine(label: string, value: string, source: PreferenceSource): PreferenceLine {
-  return { label, value, source, sourceText: SOURCE_TEXT[source] };
-}
-
-function labelFor(key: keyof typeof PREFERENCE_LABELS): string {
-  return LABEL_OVERRIDES[key] ?? PREFERENCE_LABELS[key];
-}
-
 function preferenceLines(profile: Profile): PreferenceLine[] {
-  const prefs = profile.preferences;
+  const { climateInterests, other } = profile.preferences;
   const lines: PreferenceLine[] = [];
-
-  const interests = prefs.climateInterests;
-  const values = (interests?.values ?? []).map((v) => v.trim()).filter((v) => v !== "");
-  if (interests !== undefined && values.length > 0) {
-    const text = isOpenToSuggestions(profile) ? "Open to suggestions" : values.join(", ");
-    lines.push(prefLine(labelFor("climateInterests"), text, interests.source));
-  }
-
-  for (const key of ["retrainingAppetite", "location", "workMode", "seniority"] as const) {
-    const pref = prefs[key];
-    if (pref === undefined || pref.value.trim() === "") continue;
-    lines.push(prefLine(labelFor(key), pref.value.trim(), pref.source));
-  }
-
-  // Unknown preference keys are stored under their `profile.md` label, which
-  // is already plain text.
-  for (const other of prefs.other) {
-    if (other.value.trim() === "" || other.key.trim() === "") continue;
-    lines.push(prefLine(other.key.trim(), other.value.trim(), other.source));
+  if (climateInterests.length > 0) lines.push({ label: "Climate interests", value: climateInterests.join(", ") });
+  // Lines added by hand are stored under their own label, already plain text.
+  for (const { key, value } of other) {
+    if (value.trim() !== "" && key.trim() !== "") lines.push({ label: key.trim(), value: value.trim() });
   }
   return lines;
 }
@@ -129,7 +92,7 @@ function skillLines(profile: Profile): SkillLine[] {
   return lines;
 }
 
-function highlightLines(profile: Profile): HighlightLine[] {
+function experienceLines(profile: Profile): ExperienceLine[] {
   // Years stay in profile.md but are not shown (technical-plan.md D57).
   return profile.cards.map((card) => ({ title: card.title.trim(), excluded: card.excluded }));
 }
@@ -163,10 +126,10 @@ export function profileSummary(profile: Profile): ProfileSummary {
       emptyText: "No skills recorded yet.",
       items: skillLines(profile),
     },
-    highlights: {
-      heading: "Highlights",
-      emptyText: "No highlights yet.",
-      items: highlightLines(profile),
+    experience: {
+      heading: "Experience",
+      emptyText: "No experience recorded yet.",
+      items: experienceLines(profile),
     },
     selectedRoles: {
       heading: "Selected roles",

@@ -91,7 +91,6 @@ export type ModelId = "claude-opus-5-5" | "claude-sonnet-5-5" | "claude-fable-5-
  */
 export const MODEL_BY_STEP: Record<StepName, ModelId> = {
   cards: "claude-opus-5-5",
-  elicit: "claude-opus-5-5",
   discover: "claude-fable-5-2",
   explore: "claude-opus-5-5",
   queries: "claude-opus-5-5",
@@ -109,7 +108,6 @@ export type Effort = "low" | "medium" | "high" | "max";
  */
 export const EFFORT_BY_STEP: Record<StepName, Effort> = {
   cards: "medium",
-  elicit: "medium",
   discover: "medium",
   explore: "high",
   queries: "medium",

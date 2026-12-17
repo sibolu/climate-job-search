@@ -17,18 +17,27 @@ export interface RoleBoardProps {
   profile: Profile;
   onRole: (roleId: string, selected: boolean) => void;
   onWriteSearches: () => void;
+  /** Back to Skills & experience: most people skipped it on the way here. */
+  onRefine: () => void;
 }
 
-export default function RoleBoard({ profile, onRole, onWriteSearches }: RoleBoardProps) {
+export default function RoleBoard({ profile, onRole, onWriteSearches, onRefine }: RoleBoardProps) {
   const groups = roleGroups(profile);
   const count = selectedRoles(profile).length;
   const note = selectedRolesNote(count);
 
   return (
     <section className="cc-roles-screen">
-      <h2 className="cc-h2">Climate roles worth a look</h2>
+      <h1 className="cc-h2">Climate roles worth a look</h1>
       <p className="cc-sub">
         Grouped by field, closest match first. Tick the roles you want to search for.
+      </p>
+      <p className="cc-sub">
+        Not quite you?{" "}
+        <button type="button" className="cc-linkish" onClick={onRefine}>
+          Refine your skills and experience
+        </button>{" "}
+        to get closer matches.
       </p>
 
       {groups.map((group) => (

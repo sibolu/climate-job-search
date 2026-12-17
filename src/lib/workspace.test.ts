@@ -27,13 +27,13 @@ import {
   exploreChatText,
   feedbackChatText,
   MAX_FEEDBACK_REASON,
-  nextStep,
   normalizeFeedbackReason,
   profileView,
   liveQueryForRole,
-  recordStartInputs,
+  recordResume,
   rejectProfileSkill,
   restoreProfileSkill,
+  saveCardEdit,
   rolesForField,
   selectedRoles,
   setProfileFieldStatus,
@@ -46,9 +46,7 @@ function card(id: string, overrides: Partial<Card> = {}): Card {
   return {
     id,
     title: `Card ${id}`,
-    situation: "A small team needed a data pipeline.",
-    actions: "Built it in Python.",
-    results: "Cut reporting time in half.",
+    highlights: ["Built a data pipeline in Python.", "Cut reporting time in half."],
     skills: ["Python", "data pipelines"],
     excluded: false,
     extra: {},
@@ -73,50 +71,9 @@ function field(id: string): Field {
   };
 }
 
-function withAllPreferences(p: Profile): Profile {
-  return {
-    ...p,
-    preferences: {
-      location: { value: "Berlin", source: "stated" },
-      workMode: { value: "hybrid", source: "stated" },
-      seniority: { value: "mid", source: "stated" },
-      retrainingAppetite: { value: "short courses", source: "stated" },
-      climateInterests: { values: ["grid"], source: "stated" },
-      other: [],
-    },
-  };
-}
-
 function stateWith(profile: Profile): SessionState {
   return { ...newSessionState(), profileMd: serializeProfile(profile) };
 }
-
-describe("nextStep", () => {
-  const ready = withAllPreferences({ ...emptyProfile(), cards: [card("C1")] });
-
-  it("routes pasted text to cards even when the profile is complete", () => {
-    expect(nextStep({ ...ready, fields: [field("F1")] }, { source: "paste" })).toBe("cards");
-  });
-
-  it("routes to cards while there are no active cards", () => {
-    expect(nextStep(emptyProfile(), { source: "chat" })).toBe("cards");
-    const excludedOnly = { ...ready, cards: [card("C1", { excluded: true })] };
-    expect(activeCards(excludedOnly)).toHaveLength(0);
-    expect(nextStep(excludedOnly, { source: "chat" })).toBe("cards");
-  });
-
-  it("routes to elicit while preferences are missing", () => {
-    expect(nextStep({ ...emptyProfile(), cards: [card("C1")] }, { source: "chat" })).toBe("elicit");
-  });
-
-  it("routes to discover once preferences are complete and no fields exist", () => {
-    expect(nextStep(ready, { source: "chat" })).toBe("discover");
-  });
-
-  it("routes to explore once fields exist", () => {
-    expect(nextStep({ ...ready, fields: [field("F1")] }, { source: "chat" })).toBe("explore");
-  });
-});
 
 describe("profile edits through session state", () => {
   const base = stateWith({
@@ -238,17 +195,6 @@ function query(id: string, overrides: Partial<Query> = {}): Query {
     ...overrides,
   };
 }
-
-describe("nextStep for the tab buttons", () => {
-  const ready = withAllPreferences({ ...emptyProfile(), cards: [card("C1")] });
-
-  it("routes each button source to its own step regardless of the profile", () => {
-    expect(nextStep(emptyProfile(), { source: "explore" })).toBe("explore");
-    expect(nextStep(emptyProfile(), { source: "queries" })).toBe("queries");
-    expect(nextStep(emptyProfile(), { source: "feedback" })).toBe("revise");
-    expect(nextStep({ ...ready, fields: [field("F1")] }, { source: "feedback" })).toBe("revise");
-  });
-});
 
 describe("fields tab helpers", () => {
   const profile: Profile = {
@@ -376,8 +322,7 @@ describe("query feedback", () => {
 
   it("builds a revision turn carrying the feedback", () => {
     const next = applyQueryFeedback(stateWith(profile), feedback);
-    const step = nextStep(parseProfile(next.profileMd).profile, { source: "feedback" });
-    const request = buildTurnRequest(next, step, { kind: "feedback", feedback });
+    const request = buildTurnRequest(next, "revise", { kind: "feedback", feedback });
     expect(request.step).toBe("revise");
     expect(request.input.kind).toBe("feedback");
     if (request.input.kind === "feedback") {
@@ -403,43 +348,63 @@ describe("query feedback", () => {
   });
 });
 
-describe("recordStartInputs (technical-plan.md D56)", () => {
+describe("recordResume (technical-plan.md D56)", () => {
   it("writes what was typed into the profile and leaves the rest alone", () => {
     const base = stateWith({ ...emptyProfile(), cards: [card("C1")] });
-    const once = recordStartInputs(base, "Resume line\r\n## Skills\r\n", "remote only");
+    const once = recordResume(base, "Resume line\r\n## Skills\r\n");
     expect(profileView(once).warnings).toEqual([]);
-    expect(profileView(once).profile.inputs).toEqual({
-      resume: "Resume line\n## Skills",
-      notes: "remote only",
-      extra: {},
-    });
+    expect(profileView(once).profile.inputs).toEqual({ resume: "Resume line\n## Skills", extra: {} });
     expect(profileView(once).profile.cards).toEqual(profileView(base).profile.cards);
     expect(profileView(once).profile.skills).toEqual(profileView(base).profile.skills);
 
-    const twice = recordStartInputs(once, "second paste", "");
-    expect(profileView(twice).profile.inputs).toEqual({ resume: "second paste", notes: "", extra: {} });
+    const twice = recordResume(once, "second paste");
+    expect(profileView(twice).profile.inputs).toEqual({ resume: "second paste", extra: {} });
   });
 
-  it("records nothing when the two inputs together are longer than a message can be", () => {
+  it("records nothing when the resume is longer than a message can be", () => {
     const base = newSessionState();
-    const atLimit = recordStartInputs(base, "x".repeat(MAX_MESSAGE_CHARS - 4), "note");
-    expect(profileView(atLimit).profile.inputs.resume).toHaveLength(MAX_MESSAGE_CHARS - 4);
-    expect(recordStartInputs(base, "x".repeat(MAX_MESSAGE_CHARS - 3), "note")).toBe(base);
+    const atLimit = recordResume(base, "x".repeat(MAX_MESSAGE_CHARS));
+    expect(profileView(atLimit).profile.inputs.resume).toHaveLength(MAX_MESSAGE_CHARS);
+    expect(recordResume(base, "x".repeat(MAX_MESSAGE_CHARS + 1))).toBe(base);
     // An earlier recording is kept, not cleared, when a later paste is too long.
-    expect(recordStartInputs(atLimit, "x".repeat(MAX_MESSAGE_CHARS + 1), "")).toBe(atLimit);
+    expect(recordResume(atLimit, "x".repeat(MAX_MESSAGE_CHARS + 1))).toBe(atLimit);
   });
 
   it("never takes the profile past its cap", () => {
     // The quoting's worst case: every line one character long, so each doubles.
     const worst = `${"a\n".repeat(MAX_MESSAGE_CHARS / 2 - 1)}a`;
     expect(worst.length).toBeLessThanOrEqual(MAX_MESSAGE_CHARS);
-    const recorded = recordStartInputs(newSessionState(), worst, "");
+    const recorded = recordResume(newSessionState(), worst);
     expect(profileView(recorded).profile.inputs.resume).toBe(worst);
     expect(recorded.profileMd.length).toBeLessThanOrEqual(MAX_PROFILE_MD_CHARS);
 
     const nearlyFull = stateWith({ ...emptyProfile(), sessionNotes: "n".repeat(MAX_PROFILE_MD_CHARS - 1000) });
     expect(nearlyFull.profileMd.length).toBeLessThanOrEqual(MAX_PROFILE_MD_CHARS);
-    expect(recordStartInputs(nearlyFull, "x".repeat(2000), "")).toBe(nearlyFull);
-    expect(profileView(recordStartInputs(nearlyFull, "short", "")).profile.inputs.resume).toBe("short");
+    expect(recordResume(nearlyFull, "x".repeat(2000))).toBe(nearlyFull);
+    expect(profileView(recordResume(nearlyFull, "short")).profile.inputs.resume).toBe("short");
+  });
+});
+
+describe("saveCardEdit", () => {
+  const base = () => stateWith({ ...emptyProfile(), cards: [card("C1"), card("C2")], skills: { confirmed: [], inferred: ["Python", "data pipelines"], excluded: ["SQL"], extra: {} } });
+
+  it("replaces the card in place and leaves the other cards alone", () => {
+    const edited = { ...card("C1"), title: "Data engineer", highlights: ["Typed over, in my own words, with commas"] };
+    const p = profileView(saveCardEdit(base(), edited)).profile;
+    expect(p.cards.map((c) => c.id)).toEqual(["C1", "C2"]);
+    expect(p.cards[0]).toEqual(edited);
+    expect(p.cards[1]).toEqual(card("C2"));
+  });
+
+  it("puts a skill typed in among the skills in use", () => {
+    const p = profileView(saveCardEdit(base(), { ...card("C1"), skills: ["Python", "grid modelling"] })).profile;
+    expect(activeSkills(p)).toContain("grid modelling");
+    expect(p.cards[0]!.skills).toEqual(["Python", "grid modelling"]);
+  });
+
+  it("restores a removed skill typed back in, whatever its case", () => {
+    const p = profileView(saveCardEdit(base(), { ...card("C1"), skills: ["Python", "sql"] })).profile;
+    expect(p.skills.excluded).toEqual([]);
+    expect(activeSkills(p).map((s) => s.toLowerCase())).toContain("sql");
   });
 });

@@ -156,10 +156,10 @@
   <div class="store"><b>Response</b>a <u>whole new</u> profile.md replaces the stored copy</div>
 </div>
 <ul class="note" style="margin-top:10px">
-  <li>Start (which records the pasted text and notes under <code>Inputs</code>), and clicks on skills, cards, interest pills and roles, edit profile.md in the browser. No server call.</li>
+  <li>Either Resume button (which first records the pasted text under <code>Inputs</code>), and clicks on skills, cards, interest pills and roles, edit profile.md in the browser. No server call.</li>
   <li>profile.md, <code>Inputs</code> included, lives in <code>localStorage</code> and is resent whole in every turn's request body; the server keeps nothing.</li>
   <li>Every API call also writes one <code>llm_usage</code> row to Supabase: tokens and cost only, no content, not linked to an access code. A call made under an access code also reads and adds to that code's budget in <code>access_codes</code> (below). No call reads the reference tables (technical-plan D61).</li>
-  <li>Every call: adaptive thinking, structured JSON output, no web tools. <code>claude-fable-5-2</code> for discovery, <code>claude-opus-5-5</code> for cards, preferences and searches (<code>MODEL_BY_STEP</code>, technical-plan D62). All go through <a href="../src/lib/llm.ts">llm.ts</a>.</li>
+  <li>Every call: adaptive thinking, structured JSON output, no web tools. <code>claude-fable-5-2</code> for discovery, <code>claude-opus-5-5</code> for cards and searches (<code>MODEL_BY_STEP</code>, technical-plan D62). All go through <a href="../src/lib/llm.ts">llm.ts</a>.</li>
 </ul>
 
 <!-- ───────────── access code + budget ───────────── -->
@@ -180,7 +180,7 @@
 
 <!-- ───────────── flow 1 ───────────── -->
 <h2>1 · Paste → climate fields and roles</h2>
-<p class="sub">Screens: Resume → Highlights → Roles. Three API calls.</p>
+<p class="sub">Screens: Resume → Roles, or Resume → Skills &amp; experience → Roles. Two API calls either way.</p>
 
 <div class="lanes"><div>You / screen</div><div>What runs</div><div>profile.md</div></div>
 
@@ -188,19 +188,19 @@
   <div class="row">
     <div class="cell"><div class="box you">
       <div class="screen">Resume</div>
-      <ul><li>Paste resume or bio</li><li>Optional notes: constraints, interests</li><li>Click <b>Start</b></li></ul>
+      <ul><li>Paste resume or bio</li><li>Optionally toggle any of six climate-area pills (no API call)</li><li>Click <b>Find climate roles</b>: both turns below run back to back as one wait</li><li>Or <b>Review my skills first</b>: only the first turn runs</li></ul>
     </div></div>
     <div class="cell"><div class="box codebox">
-      <h3>Browser records the inputs, then builds the message</h3>
-      <ul><li>Pasted text and notes written to <code>## Inputs</code> as typed, before the turn is sent (<a href="../src/lib/workspace.ts">recordStartInputs · workspace.ts:106</a>); no prompt reads them (<code>serializeProfileForPrompt</code> leaves the section out)</li><li>Notes appended under a <code>Notes</code> label (<a href="../src/lib/screens.ts">composeStartText · screens.ts:100</a>); the cards step reads its text from this message</li></ul>
+      <h3>Browser records the resume, then sends it</h3>
+      <ul><li>Pasted text written to <code>## Inputs</code> as typed, before the turn is sent (<a href="../src/lib/workspace.ts">recordResume · workspace.ts</a>); no prompt reads it (<code>serializeProfileForPrompt</code> leaves the section out). The cards step reads the text from the turn's message</li><li>The two-turn run is <a href="../src/components/shell/AppShell.tsx">run · AppShell.tsx</a>; each turn's profile is saved as it lands</li><li><a href="../src/lib/climate-areas.ts">toggleClimateInterest · climate-areas.ts</a></li></ul>
     </div></div>
     <div class="cell">
-      <div class="chips"><em>writes</em><span class="chip w">Inputs</span></div>
+      <div class="chips"><em>writes</em><span class="chip w">Inputs</span><span class="chip w">Preferences (climate interests)</span></div>
     </div>
   </div>
 
   <div class="turn">
-    <div class="turn-label">Turn · step <code>cards</code> · one request, two API calls</div>
+    <div class="turn-label">Turn · step <code>cards</code> · one API call</div>
 
     <div class="row">
       <div class="cell"></div>
@@ -208,57 +208,36 @@
         <div class="api-head"><span class="num">API 1</span><code>extractCards</code><span class="tag">step cards</span><span class="tag">effort medium</span></div>
         <h3>Pasted text → experience cards</h3>
         <ul class="io">
-          <li><b>In:</b> pasted text + notes block; active cards already on file (so it doesn't repeat them)</li>
-          <li><b>Out:</b> cards (situation / actions / results / areas of expertise), inferred expertise, preferences stated in the notes</li>
+          <li><b>In:</b> pasted text; titles of active cards already on file (so it doesn't repeat them)</li>
+          <li><b>Out:</b> cards (title, lines copied from the resume, areas of expertise), inferred expertise</li>
+          <li><b>Code check:</b> every line must be found in the pasted text, and the text's own version is kept; a reworded line is dropped (<a href="../src/lib/cards.ts">verbatimSlice · cards.ts</a>)</li>
         </ul>
         <div class="links">
-          <div><span>System prompt</span><a href="../src/lib/cards.ts">CARDS_SYSTEM_PROMPT · cards.ts:189</a></div>
-          <div><span>User message</span><a href="../src/lib/cards.ts">buildExtractMessage · cards.ts:255</a></div>
-          <div><span>Call site</span><a href="../src/lib/cards.ts">extractCards · cards.ts:428</a></div>
+          <div><span>System prompt</span><a href="../src/lib/cards.ts">CARDS_SYSTEM_PROMPT · cards.ts:131</a></div>
+          <div><span>User message</span><a href="../src/lib/cards.ts">buildExtractMessage · cards.ts:180</a></div>
+          <div><span>Call site</span><a href="../src/lib/cards.ts">extractCards · cards.ts:397</a></div>
         </div>
       </div></div>
       <div class="cell">
         <div class="chips"><em>reads</em><span class="chip r">Experience Cards</span></div>
-        <div class="chips"><em>writes</em><span class="chip w">Experience Cards</span><span class="chip w">Skills (inferred)</span><span class="chip w">Preferences (stated)</span></div>
+        <div class="chips"><em>writes</em><span class="chip w">Experience Cards</span><span class="chip w">Skills (inferred)</span></div>
       </div>
     </div>
 
-    <div class="row">
-      <div class="cell"></div>
-      <div class="cell"><div class="box api">
-        <div class="api-head"><span class="num">API 2</span><code>inferPreferences</code><span class="tag">step elicit</span><span class="tag">effort medium</span></div>
-        <h3>Cards → preferences they clearly support</h3>
-        <ul class="io">
-          <li><b>In:</b> active cards, skills, preferences already known</li>
-          <li><b>Out:</b> location, work mode, seniority, retraining appetite, each with a confidence; never climate interests, which are always the person's own pick</li>
-          <li>Only <b>high</b>-confidence answers to still-missing preferences are kept</li>
-          <li>Skipped (no call) when no text preference is missing, including when only climate interests are</li>
-        </ul>
-        <div class="links">
-          <div><span>System prompt</span><a href="../src/lib/elicit.ts">INFER_SYSTEM · elicit.ts:501</a></div>
-          <div><span>User message</span><a href="../src/lib/elicit.ts">inline in inferPreferences · elicit.ts:549</a></div>
-          <div><span>Call site</span><a href="../src/lib/elicit.ts">inferPreferences · elicit.ts:549</a></div>
-        </div>
-      </div></div>
-      <div class="cell">
-        <div class="chips"><em>reads</em><span class="chip r">Experience Cards</span><span class="chip r">Skills</span><span class="chip r">Preferences</span></div>
-        <div class="chips"><em>writes</em><span class="chip w">Preferences (inferred)</span></div>
-      </div>
-    </div>
     <div class="turn-foot">↓ whole profile.md returned, replaces the browser copy</div>
   </div>
 
   <div class="row">
     <div class="cell"><div class="box you">
-      <div class="screen">Highlights</div>
-      <ul><li>Remove a skill, or add a removed one back (skills are accepted unless removed)</li><li>Edit or Exclude a card</li><li>Optionally toggle any of six climate-area pills (one multi-select question; a pill is no API call)</li><li>Click <b>Find climate roles</b></li></ul>
+      <div class="screen">Skills &amp; experience (optional)</div>
+      <ul><li>Remove a skill, or add a removed one back (skills are accepted unless removed)</li><li>Edit or leave out an experience</li><li>Click <b>Find climate roles</b></li></ul>
     </div></div>
     <div class="cell"><div class="box codebox">
       <h3>Local edits, no API call</h3>
-      <ul><li>Each click rewrites profile.md in localStorage</li><li><a href="../src/lib/workspace.ts">rejectProfileSkill, restoreProfileSkill · workspace.ts:123</a>; <a href="../src/lib/elicit.ts">toggleClimateInterest · elicit.ts:363</a></li></ul>
+      <ul><li>Each click rewrites profile.md in localStorage</li><li><a href="../src/lib/workspace.ts">rejectProfileSkill, restoreProfileSkill · workspace.ts:84</a>; <a href="../src/lib/workspace.ts">saveCardEdit · workspace.ts</a></li></ul>
     </div></div>
     <div class="cell">
-      <div class="chips"><em>writes</em><span class="chip w">Experience Cards</span><span class="chip w">Skills (removed)</span><span class="chip w">Preferences (climate interests)</span></div>
+      <div class="chips"><em>writes</em><span class="chip w">Experience Cards</span><span class="chip w">Skills (removed)</span></div>
     </div>
   </div>
 
@@ -271,16 +250,16 @@
         <ul><li><b>Not read by the app (D61); evaluation arm</b>, reached only by <code>pnpm try:discover --catalogue</code></li><li>Supabase, read-only: climate fields + example roles, with source URLs</li><li>Curated in <a href="../data/">data/*.yaml</a></li></ul>
       </div></div>
       <div class="cell"><div class="box api">
-        <div class="api-head"><span class="num">API 3</span><code>discoverFields</code><span class="tag">step discover</span><span class="tag">claude-fable-5-2</span><span class="tag">effort medium</span></div>
+        <div class="api-head"><span class="num">API 2</span><code>discoverFields</code><span class="tag">step discover</span><span class="tag">claude-fable-5-2</span><span class="tag">effort medium</span></div>
         <h3>Cards + preferences → 4–7 ranked fields, 1–3 roles each, from the model's knowledge</h3>
         <ul class="io">
-          <li><b>In:</b> active cards, preferences (picked climate areas rank first, never filter), skills from <code>activeSkills</code> (accepted unless removed), fields already on file (rejected ones must not return). No catalogue, no web (D44, D61)</li>
+          <li><b>In:</b> active cards as edited (removed skills left out), preferences (picked climate areas rank first, never filter), skills from <code>activeSkills</code> (accepted unless removed), fields already on file (rejected ones must not return). No catalogue, no web (D44, D61)</li>
           <li><b>Out:</b> fields (fit, uncertainty, evidence citing card IDs, optional question) and roles, each citing cards, whose title is the occupation ("Data science", not a job title; one to three per field; the same occupation may sit under more than one field, D72); example organisations as plain text. No <code>Ref</code> and no source URL is written (D61). A re-run replaces the list: fields and roles it does not return are marked <code>Dropped</code> and un-ticked, never deleted (D58)</li>
         </ul>
         <div class="links">
           <div><span>System prompt</span><a href="../src/lib/discover.ts">DISCOVER_SYSTEM_PROMPT_MEMORY · discover.ts:447</a></div>
-          <div><span>User message</span><a href="../src/lib/discover.ts">buildDiscoverMessage · discover.ts:603</a></div>
-          <div><span>Call site</span><a href="../src/lib/discover.ts">discoverFields · discover.ts:1242</a></div>
+          <div><span>User message</span><a href="../src/lib/discover.ts">buildDiscoverMessage · discover.ts:590</a></div>
+          <div><span>Call site</span><a href="../src/lib/discover.ts">discoverFields · discover.ts:1229</a></div>
         </div>
       </div></div>
       <div class="cell">
@@ -299,7 +278,7 @@
           <li>Strip any URL from field and role text, with or without a scheme, in both modes (D66; memory mode has no sources)</li>
           <li>Cap at 7 fields, drop duplicates</li>
         </ul>
-        <div class="links"><div><span>Code</span><a href="../src/lib/discover.ts">validateOutput, applyDiscovery · discover.ts:983</a></div></div>
+        <div class="links"><div><span>Code</span><a href="../src/lib/discover.ts">validateOutput, applyDiscovery · discover.ts:970</a></div></div>
       </div></div>
       <div class="cell">
         <div class="chips"><em>writes</em><span class="chip w">Fields</span><span class="chip w">Role Shortlist</span></div>
@@ -346,16 +325,16 @@
     <div class="row">
       <div class="cell"></div>
       <div class="cell"><div class="box api">
-        <div class="api-head"><span class="num">API 4</span><code>generateQueries</code><span class="tag">step queries</span><span class="tag">claude-opus-5-5</span><span class="tag">effort medium</span></div>
+        <div class="api-head"><span class="num">API 3</span><code>generateQueries</code><span class="tag">step queries</span><span class="tag">claude-opus-5-5</span><span class="tag">effort medium</span></div>
         <h3>Every ticked role, grouped by field → one LinkedIn query per role</h3>
         <ul class="io">
           <li><b>In:</b> skills from <code>activeSkills</code> (accepted unless removed), climate interests; per field with a ticked role: sector, summary, fit, chips, an answer to its question if an older profile holds one (no screen writes one now), searches already judged in it; the ticked roles</li>
           <li><b>Out:</b> one LinkedIn query and a rationale for each ticked role id; the query's title group is two to four job titles employers post for the role's occupation, joined with OR: someone who does the work and, where the occupation has one, someone who manages the people doing it, so one search returns both kinds of posting. A role still stored under an old job title is read as its occupation (D73)</li>
         </ul>
         <div class="links">
-          <div><span>System prompt</span><a href="../src/lib/queries.ts">QUERIES_SYSTEM_PROMPT · queries.ts:200</a></div>
-          <div><span>User message</span><a href="../src/lib/queries.ts">buildGenerateMessage · queries.ts:366</a></div>
-          <div><span>Call site</span><a href="../src/lib/queries.ts">generateQueries · queries.ts:864</a></div>
+          <div><span>System prompt</span><a href="../src/lib/queries.ts">QUERIES_SYSTEM_PROMPT · queries.ts:196</a></div>
+          <div><span>User message</span><a href="../src/lib/queries.ts">buildGenerateMessage · queries.ts:357</a></div>
+          <div><span>Call site</span><a href="../src/lib/queries.ts">generateQueries · queries.ts:851</a></div>
         </div>
       </div></div>
       <div class="cell">
@@ -372,7 +351,7 @@
           <li>Empty text, or a repeat of a judged query → the turn fails, nothing written</li>
           <li>Each role's untried query replaced in place; extra untried ones retired as superseded; judged ones and unticked roles' queries left alone</li>
         </ul>
-        <div class="links"><div><span>Code</span><a href="../src/lib/queries.ts">validateRoleDrafts, applyRoleDrafts · queries.ts:545</a></div></div>
+        <div class="links"><div><span>Code</span><a href="../src/lib/queries.ts">validateRoleDrafts, applyRoleDrafts · queries.ts:536</a></div></div>
       </div></div>
       <div class="cell">
         <div class="chips"><em>writes</em><span class="chip w">Queries</span></div>
@@ -398,13 +377,12 @@
 <table>
   <thead><tr><th>Moment</th><th>Preferences</th><th>Experience Cards</th><th>Skills</th><th>Fields</th><th>Role Shortlist</th><th>Queries</th><th>Inputs</th></tr></thead>
   <tbody>
-    <tr class="rowyou"><td>Start (Resume)</td><td></td><td></td><td></td><td></td><td></td><td></td><td><span class="chip w">W</span></td></tr>
-    <tr class="rowapi"><td><b>API 1</b> extractCards</td><td><span class="chip w">W</span></td><td><span class="chip r">R</span> <span class="chip w">W</span></td><td><span class="chip w">W</span></td><td></td><td></td><td></td><td></td></tr>
-    <tr class="rowapi"><td><b>API 2</b> inferPreferences</td><td><span class="chip r">R</span> <span class="chip w">W</span></td><td><span class="chip r">R</span></td><td><span class="chip r">R</span></td><td></td><td></td><td></td><td></td></tr>
-    <tr class="rowyou"><td>Highlights clicks</td><td><span class="chip w">W</span></td><td><span class="chip w">W</span></td><td><span class="chip w">W</span></td><td></td><td></td><td></td><td></td></tr>
-    <tr class="rowapi"><td><b>API 3</b> discoverFields</td><td><span class="chip r">R</span></td><td><span class="chip r">R</span></td><td><span class="chip r">R</span></td><td><span class="chip r">R</span> <span class="chip w">W</span></td><td><span class="chip w">W</span></td><td></td><td></td></tr>
+    <tr class="rowyou"><td>Resume buttons and area pills</td><td><span class="chip w">W</span></td><td></td><td></td><td></td><td></td><td></td><td><span class="chip w">W</span></td></tr>
+    <tr class="rowapi"><td><b>API 1</b> extractCards</td><td></td><td><span class="chip r">R</span> <span class="chip w">W</span></td><td><span class="chip w">W</span></td><td></td><td></td><td></td><td></td></tr>
+    <tr class="rowyou"><td>Skills &amp; experience clicks</td><td></td><td><span class="chip w">W</span></td><td><span class="chip w">W</span></td><td></td><td></td><td></td><td></td></tr>
+    <tr class="rowapi"><td><b>API 2</b> discoverFields</td><td><span class="chip r">R</span></td><td><span class="chip r">R</span></td><td><span class="chip r">R</span></td><td><span class="chip r">R</span> <span class="chip w">W</span></td><td><span class="chip w">W</span></td><td></td><td></td></tr>
     <tr class="rowyou"><td>Roles clicks</td><td></td><td></td><td></td><td></td><td><span class="chip w">W</span></td><td></td><td></td></tr>
-    <tr class="rowapi"><td><b>API 4</b> generateQueries</td><td><span class="chip r">R</span></td><td></td><td><span class="chip r">R</span></td><td><span class="chip r">R</span></td><td><span class="chip r">R</span></td><td><span class="chip r">R</span> <span class="chip w">W</span></td><td></td></tr>
+    <tr class="rowapi"><td><b>API 3</b> generateQueries</td><td><span class="chip r">R</span></td><td></td><td><span class="chip r">R</span></td><td><span class="chip r">R</span></td><td><span class="chip r">R</span></td><td><span class="chip r">R</span> <span class="chip w">W</span></td><td></td></tr>
   </tbody>
 </table>
 </div>
@@ -415,7 +393,7 @@
   <div>
     <h2>Where the ground truth is</h2>
     <ul>
-      <li><b>Your words:</b> pasted text, notes, pill answers, clicks. Every field and role must cite one of your cards.</li>
+      <li><b>Your words:</b> pasted text, picked areas, edits and clicks. Every field and role must cite one of your cards.</li>
       <li><b>The model's own knowledge:</b> every field, role and example organisation in the app (D61). No source link, ever.</li>
       <li><b>Reference collection:</b> hand-curated YAML, mirrored to Supabase. Not read by the app (D61); the catalogue arm of the evaluation. Never powers a search.</li>
     </ul>

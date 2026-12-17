@@ -73,15 +73,14 @@ printed into context, and keep only the last ~20 lines of stderr:
 mkdir -p .playwright-mcp
 pnpm try:cards <resume> .playwright-mcp/<date>-p1-cards.md > /dev/null
 pnpm try:discover .playwright-mcp/<date>-p1-cards.md .playwright-mcp/<date>-p2-roles.md \
-  --interest=<value> --retraining=<value> > /dev/null
+  --interest=<area>[,<area>…] > /dev/null
 pnpm try:queries .playwright-mcp/<date>-p2-roles.md .playwright-mcp/<date>-p3-searches.md \
   --tick <two or three role ids, from different fields if possible> > /dev/null
 ```
 
-`--interest` and `--retraining` take the `value` (not the label) of a pill
-the Highlights screen offers; the options are in `src/lib/elicit.ts`
-(`grep -n 'value: "' src/lib/elicit.ts`). Choose answers the resume makes
-plausible. Find role ids with `grep -n '^### R' <file>`.
+`--interest` takes one or more of the climate areas the Resume page offers
+(`CLIMATE_AREAS` in `src/lib/climate-areas.ts`). Choose areas the resume
+makes plausible. Find role ids with `grep -n '^### R' <file>`.
 
 If a step fails, retry it once. If it fails again, use
 `src/lib/__fixtures__/data-scientist.md` for the screens that need that
@@ -114,14 +113,15 @@ Name screenshots `<date>-NN-<screen>.png`, bare names, so they land in
 `.playwright-mcp/`.
 
 1. First run: empty localStorage
-2. Highlights: load `p1-cards`
-3. Highlights with one card's "Details" open
+2. Skills & experience: load `p1-cards`
+3. Skills & experience with one card being edited
 4. Roles: load `p2-roles`
 5. Searches: load `p3-searches`; open one card's alert-steps disclosure
 6. Profile drawer open, with its "Export" disclosure open
 7. "Start over" confirmation (cancel it; do not confirm)
 
-**Never click anything that sends a turn:** Start, "Find climate roles",
+**Never click anything that sends a turn:** "Find climate roles", "Review
+my skills first" before a resume has been read,
 "Write LinkedIn searches…". The broken key would only produce an error, but
 an error screen is not what is being reviewed. Skip the Pending screen,
 which needs a live call, and say so in the report. If the screens no longer

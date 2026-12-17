@@ -46,7 +46,7 @@ export default function QueryCard({
 
   return (
     <article className="cc-query-card">
-      <h3 className="cc-query-role">{roleTitle}</h3>
+      <h2 className="cc-query-role">{roleTitle}</h2>
       {fieldName ? <p className="cc-note">{fieldName}</p> : null}
 
       <pre className="cc-query-text">{query.query}</pre>

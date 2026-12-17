@@ -19,27 +19,29 @@ the second one, whose change list became PLAN.md steps 2b.14–2b.19;
   the last of the three. *(pre-2b; 2026-11-17 run)*
 - **Edit every prior input and show how the profile changes.** Every
   reached nav item is a link back to its screen (2b.17), and re-running
-  discovery from Highlights updates the roles, but nothing shows what
+  discovery from Skills & experience updates the roles, but nothing shows what
   changed. Wanted: change an answer, a card, a skill or a ticked role from
   anywhere, and show a before/after of the profile entries that changed.
   Builds on the readable profile summary (2b.11); the pre-turn snapshot
   `screens.ts` kept for accept-or-keep was deleted with the feedback screen
   in 2b.12 (D51). *(2026-11-17 run)*
+- **Let role-finding read the full resume too.** Today it reads only the
+  skills and experience on screen, edits included, which is what the page
+  promises. The full text may hold useful detail the cards leave out, but
+  people cannot see or correct what is read from it. Revisit with more
+  users: compare results with and without it on the same resumes.
+  *(2026-12-17, decisions.md 2026-12-17-default-5)*
+- **Add an experience or a skill by hand.** Skills & experience can edit,
+  remove and leave out, but a missing experience or skill can only be
+  added inside an existing card. *(2026-12-17, found in Phase 2k)*
 - **Re-read an edited resume.** The Resume page shows the stored resume
-  and notes read-only (2b.17, D56); the only way to use a different one is
+  read-only (2b.17, D56); the only way to use a different one is
   "Start over". Letting the person edit it and read it again needs a rule
-  for what a re-read does to edited highlights, ticked roles and searches.
+  for what a re-read does to edited experiences, ticked roles and searches.
   *(2026-11-19 walkthrough)*
-- **Rethink how a highlight is shown.** Cards are laid out as Situation /
-  Action / Result behind "Details" (`Highlights.tsx`), which is the cards
-  prompt's schema shown raw. Reconsider whether STAR is the right frame for
-  the reader, or only for the model. Touches the card layout and editor,
-  and `cards.ts` only if the stored shape changes (then `profile.ts`, the
-  fixtures and the round-trip tests too). *(2026-11-19 walkthrough)*
 - **Retraining as a consideration.** The retraining question is gone
-  (2b.16, D54); `retrainingAppetite` stays a preference key, filled from
-  the notes box or by `inferPreferences` when the cards clearly support it,
-  and discovery still labels each field's move
+  (2b.16, D54), and since 2026-12-17-default-3 it is neither stored nor
+  guessed; discovery still labels each field's move
   (`sector`, `adjacent`, `retraining`) and ranks retraining last. Decide
   whether and where the person says how far they would retrain: a filter
   on the Roles screen next to seniority (below), a later question, or
@@ -251,8 +253,8 @@ the second one, whose change list became PLAN.md steps 2b.14–2b.19;
 
 ## 5. UI and platform
 
-- **Responsive layout below ~900px** and a dark scheme, once the design
-  covers them (D37). *(pre-2b)*
+- **A dark scheme**, once the design covers it (D37). Phone layout landed in
+  Phase 2k. *(pre-2b)*
 - **Spend control, after the per-code cap.** Phase 2e delivered the hard
   stop: each invited person has an access code with a dollar cap, every
   call under it is checked before it runs and charged after (D67–D69).
@@ -262,13 +264,12 @@ the second one, whose change list became PLAN.md steps 2b.14–2b.19;
   or effort once a code is near its cap; a web page for issuing codes in
   place of `pnpm codes:add`; rate limiting on `/api/enter`. *(pre-2b;
   rewritten 2026-11-26)*
-- **A turn can be refused between its calls.** The budget is checked per
-  model call, so in the one turn where a code crosses its cap the second
-  call can be refused after the first was charged (a `cards` turn extracts
-  cards, then infers preferences), and that turn's output is not returned.
-  Seen on the local stack in step 2e.5 (technical-plan §6). Possible fixes:
-  check the budget once per turn before its first call, or let a turn that
-  has started finish. *(2026-11-26, step 2e.5)*
+- **A run can be refused between its turns.** The budget is checked per
+  model call, so when a code crosses its cap during the Resume page's run,
+  the resume is read and "Find climate roles" is then refused. Nothing is
+  lost (the first turn's result is saved), but the person is stopped halfway.
+  Possible fix: check the budget covers the whole run before it starts.
+  *(2026-11-26, step 2e.5; rewritten in Phase 2k)*
 - **A way to ask.** The rail composer idea (pre-2b item 2) is moot once the
   rail is gone (2b.11), but the need remains: (B) "ask about this role
   group", a read-only step grounded in that field's profile entry and
@@ -276,14 +277,6 @@ the second one, whose change list became PLAN.md steps 2b.14–2b.19;
   profile, capped per session. Both need a new `StepName`, the `llm_usage`
   CHECK migration and a prompt module (D42). *(pre-2b)*
 
-- **Is the preference-inference call still earning its cost?** The paste
-  turn makes a second Opus call (`inferPreferences` in `elicit.ts`) that
-  now fills only location, work mode, seniority and retraining appetite,
-  none of which is asked and one of which (seniority) nothing reads. Since
-  D54 it never infers climate interests and makes no call when only they
-  are missing, so a profile whose notes state the four makes none. Check
-  its share of `llm_usage` cost and whether discovery does any worse
-  without it. *(2026-11-19 walkthrough, found while planning)*
 
 ## 6. Process
 

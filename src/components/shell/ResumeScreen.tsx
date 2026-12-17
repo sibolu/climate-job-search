@@ -1,46 +1,79 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-import type { ResumeView } from "@/lib/screens";
+import type { Profile } from "@/lib/profile";
+import { FIND_ROLES_PILL, REVIEW_SKILLS_LABEL, findRolesGate, resumeProblem, resumeView } from "@/lib/screens";
 
+import ClimateInterests from "./ClimateInterests";
 import StartOverDialog from "./StartOverDialog";
 
 export interface ResumeScreenProps {
-  /** Which state shows and what it holds: `resumeView` in `screens.ts`. */
-  view: ResumeView;
-  busy: boolean;
-  /** Receives the two boxes as typed; the shell records them, then reads the resume. */
-  onStart: (resume: string, notes: string) => void;
+  profile: Profile;
+  onToggleInterest: (area: string) => void;
+  /** Reads the pasted resume, then finds climate roles in the same run. */
+  onReadAndFindRoles: (resume: string) => void;
+  /** Reads the pasted resume and stops at Skills & experience. */
+  onReadAndReview: (resume: string) => void;
+  /** Finds climate roles from a resume that has already been read. */
+  onFindRoles: () => void;
+  onReview: () => void;
   onOpenProfile: () => void;
   onDownloadProfile: () => void;
   onStartOver: () => void;
 }
 
-/** Nothing pasted yet: the two boxes and Start. */
-function ResumeEntry({
-  resume: initialResume,
-  notes: initialNotes,
-  busy,
-  onStart,
-  onOpenProfile,
+/** The two ways on, side by side: the one we want most people to take, and the detour. */
+function NextStep({
+  disabled = false,
+  onFindRoles,
+  onReview,
 }: {
-  resume: string;
-  notes: string;
-  busy: boolean;
-  onStart: (resume: string, notes: string) => void;
-  onOpenProfile: () => void;
+  disabled?: boolean;
+  onFindRoles: () => void;
+  onReview: () => void;
 }) {
+  return (
+    <div className="cc-next-step">
+      <button type="button" className="cc-btn" disabled={disabled} onClick={onFindRoles}>
+        {FIND_ROLES_PILL.label}
+      </button>
+      <button type="button" className="cc-btn-secondary" onClick={onReview}>
+        {REVIEW_SKILLS_LABEL}
+      </button>
+    </div>
+  );
+}
+
+/** Nothing read yet: the paste box, the interest question and the two buttons. */
+function ResumeEntry({
+  initialResume,
+  profile,
+  onToggleInterest,
+  onReadAndFindRoles,
+  onReadAndReview,
+  onOpenProfile,
+}: Pick<
+  ResumeScreenProps,
+  "profile" | "onToggleInterest" | "onReadAndFindRoles" | "onReadAndReview" | "onOpenProfile"
+> & { initialResume: string }) {
   const [resume, setResume] = useState(initialResume);
-  const [notes, setNotes] = useState(initialNotes);
-  const ready = resume.trim() !== "" && !busy;
+  const [problem, setProblem] = useState<string | undefined>(undefined);
+  const box = useRef<HTMLTextAreaElement | null>(null);
+
+  function submit(read: (resume: string) => void) {
+    const found = resumeProblem(resume);
+    setProblem(found);
+    if (found === undefined) read(resume);
+    else box.current?.focus();
+  }
 
   return (
     <>
       <h1 className="cc-h1">Your experience already fits climate work. Find out where.</h1>
       <p className="cc-lead">
-        Explore the climate fields that could most use your skills, pick the ones that interest
-        you, and get searches to run on job boards.
+        Explore the climate fields that could most use your skills, pick the roles that interest
+        you, and get searches to run on LinkedIn.
       </p>
 
       <div className="cc-resume-card">
@@ -48,37 +81,31 @@ function ResumeEntry({
           Paste your resume or bio
         </label>
         <textarea
+          ref={box}
           id="cc-resume"
           className="cc-textarea"
           value={resume}
-          onChange={(event) => setResume(event.target.value)}
+          aria-invalid={problem !== undefined}
+          aria-describedby={problem === undefined ? undefined : "cc-resume-problem"}
+          onChange={(event) => {
+            setResume(event.target.value);
+            setProblem(undefined);
+          }}
         />
-        <div className="cc-divider" />
-        <label className="cc-field-label" htmlFor="cc-notes">
-          What else should shape your results? Where you want to work, what you care about,
-          anything you want to avoid. <span className="cc-optional">Optional</span>
-        </label>
-        <textarea
-          id="cc-notes"
-          className="cc-textarea cc-textarea-notes"
-          value={notes}
-          onChange={(event) => setNotes(event.target.value)}
+        {problem !== undefined ? (
+          <p id="cc-resume-problem" className="cc-problem" role="alert">
+            {problem}
+          </p>
+        ) : null}
+        <ClimateInterests profile={profile} onToggle={onToggleInterest} />
+        <NextStep
+          onFindRoles={() => submit(onReadAndFindRoles)}
+          onReview={() => submit(onReadAndReview)}
         />
-        <div className="cc-divider" />
-        <div className="cc-resume-actions">
-          <button
-            type="button"
-            className="cc-btn"
-            disabled={!ready}
-            onClick={() => onStart(resume, notes)}
-          >
-            {busy ? "Reading…" : "Start"}
-          </button>
-          <span className="cc-note">You can change anything later.</span>
-        </div>
+        <p className="cc-note">You can change anything later.</p>
       </div>
 
-      <p style={{ marginTop: 14 }}>
+      <p className="cc-after-card">
         <button type="button" className="cc-linkish" onClick={onOpenProfile}>
           Data policy
         </button>
@@ -88,63 +115,64 @@ function ResumeEntry({
 }
 
 /**
- * The Resume page (technical-plan.md D55, D56), always reachable from the
- * nav. Before a paste it collects the resume and notes; after, it shows what
- * was read and holds the app's only "Start over".
+ * The Resume page (technical-plan.md D55, D56; decisions.md
+ * 2026-12-17-default-1), always reachable from the nav. Before a paste it
+ * collects the resume and the climate areas; after, it shows what was read,
+ * keeps the areas editable, and holds the app's only "Start over".
  */
 export default function ResumeScreen({
-  view,
-  busy,
-  onStart,
+  profile,
+  onToggleInterest,
+  onReadAndFindRoles,
+  onReadAndReview,
+  onFindRoles,
+  onReview,
   onOpenProfile,
   onDownloadProfile,
   onStartOver,
 }: ResumeScreenProps) {
   const [confirming, setConfirming] = useState(false);
+  const view = resumeView(profile);
 
   if (view.kind === "entry") {
     return (
       <div className="cc-resume">
         <ResumeEntry
-          resume={view.resume}
-          notes={view.notes}
-          busy={busy}
-          onStart={onStart}
+          initialResume={view.resume}
+          profile={profile}
+          onToggleInterest={onToggleInterest}
+          onReadAndFindRoles={onReadAndFindRoles}
+          onReadAndReview={onReadAndReview}
           onOpenProfile={onOpenProfile}
         />
       </div>
     );
   }
 
+  const gate = findRolesGate(profile);
   return (
     <div className="cc-resume">
       <h1 className="cc-h1">Your resume</h1>
       {view.kind === "notStored" ? (
         <p className="cc-lead">This profile was saved without its resume text.</p>
       ) : (
-        <>
-          <textarea
-            className="cc-textarea cc-readonly"
-            aria-label="Your resume or bio"
-            readOnly
-            value={view.resume}
-          />
-          {view.notes !== undefined ? (
-            <>
-              <label className="cc-field-label" htmlFor="cc-notes-stored">
-                Your notes
-              </label>
-              <textarea
-                id="cc-notes-stored"
-                className="cc-textarea cc-textarea-notes cc-readonly"
-                readOnly
-                value={view.notes}
-              />
-            </>
-          ) : null}
-        </>
+        <textarea
+          className="cc-textarea cc-readonly"
+          aria-label="Your resume or bio"
+          readOnly
+          value={view.resume}
+        />
       )}
-      <div className="cc-resume-actions" style={{ marginTop: 18 }}>
+      <div className="cc-resume-card">
+        <ClimateInterests profile={profile} onToggle={onToggleInterest} />
+        <NextStep disabled={!gate.enabled} onFindRoles={onFindRoles} onReview={onReview} />
+        <p className="cc-note">
+          {gate.enabled
+            ? gate.note
+            : "Every experience is left out. Include at least one under Skills & experience."}
+        </p>
+      </div>
+      <div className="cc-cta-row cc-after-card">
         <span className="cc-note">To use a different resume, start over.</span>
         <button type="button" className="cc-btn-outline" onClick={() => setConfirming(true)}>
           Start over

@@ -11,10 +11,8 @@
  */
 
 import { isRetiredQuery } from "./boards";
-import { isElicitationComplete } from "./elicit";
 import type { Card, Field, FieldStatus, Profile, Query, Role } from "./profile";
 import {
-  activeCards,
   normalizeInputText,
   parseProfile,
   rejectSkill,
@@ -24,49 +22,17 @@ import {
   serializeProfile,
   setCardExcluded,
   setFieldStatus,
-  setInputs,
   setQueryStatus,
+  setResumeInput,
+  upsertCard,
 } from "./profile";
 import type {
   QueryFeedback,
   SessionState,
-  StepName,
   TurnInput,
   TurnResponse,
 } from "./session";
 import { MAX_MESSAGE_CHARS, MAX_PROFILE_MD_CHARS, appendMessage } from "./session";
-
-// ---------------------------------------------------------------------------
-// Which step a turn belongs to
-// ---------------------------------------------------------------------------
-
-/**
- * What triggered the turn: the first-run paste, a pill or button on a
- * screen, or (scripts only) a typed message, an explore request or query
- * feedback.
- */
-export type TurnSource = "chat" | "paste" | "explore" | "queries" | "feedback";
-
-export interface NextStepInput {
-  source: TurnSource;
-}
-
-/**
- * The client-side step policy (technical-plan.md D31). A button that names its own step
- * wins; pasted text always means card extraction; otherwise the profile
- * decides: elicit preferences until every asked one is known, then discover fields,
- * then explore.
- */
-export function nextStep(profile: Profile, input: NextStepInput): StepName {
-  if (input.source === "paste") return "cards";
-  if (input.source === "explore") return "explore";
-  if (input.source === "queries") return "queries";
-  if (input.source === "feedback") return "revise";
-  if (activeCards(profile).length === 0) return "cards";
-  if (!isElicitationComplete(profile)) return "elicit";
-  if (profile.fields.length === 0) return "discover";
-  return "explore";
-}
 
 // ---------------------------------------------------------------------------
 // Reading the profile out of session state
@@ -93,20 +59,20 @@ export function updateProfile(
 }
 
 /**
- * Keeps what the person typed on the first screen in the profile
- * (technical-plan.md D56). Called when Start is pressed, before the turn is
- * sent, so a read that fails still leaves the text to come back to.
+ * Keeps the pasted resume in the profile (technical-plan.md D56). Called when
+ * either button on the Resume page is pressed, before the turn is sent, so a
+ * read that fails still leaves the text to come back to.
  *
- * Nothing is recorded, and the same `state` object is returned, when the two
- * inputs together are longer than `MAX_MESSAGE_CHARS` (the turn cannot carry
- * that paste either) or when recording them would take the profile past
- * `MAX_PROFILE_MD_CHARS`. So the stored inputs are never what makes a session
- * too large to send or to load again.
+ * Nothing is recorded, and the same `state` object is returned, when the
+ * paste is longer than `MAX_MESSAGE_CHARS` (the turn cannot carry it either)
+ * or when recording it would take the profile past `MAX_PROFILE_MD_CHARS`. So
+ * the stored resume is never what makes a session too large to send or to
+ * load again.
  */
-export function recordStartInputs(state: SessionState, resume: string, notes: string): SessionState {
-  const typed = { resume: normalizeInputText(resume), notes: normalizeInputText(notes) };
-  if (typed.resume.length + typed.notes.length > MAX_MESSAGE_CHARS) return state;
-  const next = updateProfile(state, (p) => setInputs(p, typed));
+export function recordResume(state: SessionState, resume: string): SessionState {
+  const typed = normalizeInputText(resume);
+  if (typed.length > MAX_MESSAGE_CHARS) return state;
+  const next = updateProfile(state, (p) => setResumeInput(p, typed));
   return next.profileMd.length > MAX_PROFILE_MD_CHARS ? state : next;
 }
 
@@ -124,7 +90,16 @@ export function restoreProfileSkill(state: SessionState, skill: string): Session
   return updateProfile(state, (p) => restoreSkill(p, skill));
 }
 
-/** Cards in file order, excluded ones included — Highlights lists them all. */
+/**
+ * Saves an edited experience. A skill typed into the card joins the skills in
+ * use, and typing back one that was removed restores it, so the card and the
+ * Skills list never disagree about what reaches the next step.
+ */
+export function saveCardEdit(state: SessionState, card: Card): SessionState {
+  return updateProfile(state, (p) => card.skills.reduce(restoreSkill, upsertCard(p, card)));
+}
+
+/** Cards in file order, excluded ones included: the Skills & experience screen lists them all. */
 export function allCards(profile: Profile): Card[] {
   return profile.cards;
 }

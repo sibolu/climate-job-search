@@ -69,10 +69,25 @@ describe("session state", () => {
       if (!r.ok) expect(r.error).toBeTruthy();
     }
     const wrongVersion = importSession(JSON.stringify({ ...populated(), version: 99 }));
-    expect(wrongVersion).toEqual({ ok: false, error: "Unsupported session version 99 (expected 1)." });
+    expect(wrongVersion.ok).toBe(false);
     const badMessage = importSession(JSON.stringify({ ...populated(), messages: [{ role: "system", content: "x", createdAt: "t" }] }));
     expect(badMessage.ok).toBe(false);
     if (!badMessage.ok) expect(badMessage.error).toMatch(/messages\.0\.role/);
+  });
+
+  it("refuses a version-1 session in plain words, and loadSession starts fresh on one", () => {
+    expect(SESSION_VERSION).toBe(2);
+    const old = JSON.stringify({ ...populated(), version: 1 });
+    const r = importSession(old);
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toMatch(/different version of the app/);
+      expect(r.error).not.toMatch(/version 1|expected/);
+    }
+    const loaded = loadSession(memoryStore({ [SESSION_STORAGE_KEY]: old }));
+    expect(loaded.version).toBe(SESSION_VERSION);
+    expect(loaded.profileMd).not.toBe(populated().profileMd);
+    expect(loaded.messages).toEqual([]);
   });
 
   it("only accepts 32 lowercase hex as a session id", () => {
@@ -141,11 +156,11 @@ describe("turn payload", () => {
   it("buildTurnRequest trims messages and carries the step and input", () => {
     let s = populated();
     for (let i = 0; i < DEFAULT_KEEP_LAST_N + 5; i++) s = appendMessage(s, { role: "user", content: `m${i}` });
-    const req = buildTurnRequest(s, "elicit", { kind: "message", content: "Boston" });
+    const req = buildTurnRequest(s, "cards", { kind: "message", content: "Boston" });
     expect(req.messages).toHaveLength(DEFAULT_KEEP_LAST_N);
     expect(req.sessionId).toBe(s.sessionId);
     expect(req.profileMd).toBe(s.profileMd);
-    expect(req.step).toBe("elicit");
+    expect(req.step).toBe("cards");
     expect(parseTurnRequest(JSON.parse(JSON.stringify(req)))).toEqual({ ok: true, value: req });
     expect(buildTurnRequest(s, "revise", { kind: "message", content: "x" }, { keepLastN: 2 }).messages).toHaveLength(2);
   });

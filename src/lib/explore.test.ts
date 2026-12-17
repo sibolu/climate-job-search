@@ -22,7 +22,7 @@ import {
   validateExploreOutput,
 } from "./explore";
 import type { CallMetrics, Llm, StreamText, StructuredRequest } from "./llm";
-import { type Profile, parseProfile, serializeProfile, setInputs, upsertField } from "./profile";
+import { type Profile, parseProfile, serializeProfile, setResumeInput, upsertField } from "./profile";
 
 const METRICS: CallMetrics = {
   usage: { input: 10, output: 20, cacheRead: 0, cacheWrite: 0 },
@@ -179,20 +179,20 @@ describe("validateExploreOutput", () => {
 });
 
 describe("linkedinGuidanceLinks", () => {
-  it("encodes keywords and location into user-facing search URLs", () => {
-    const links = linkedinGuidanceLinks(["heat pump installer", "HVAC & controls"], "Portland, OR");
+  it("encodes keywords into user-facing search URLs, with no location", () => {
+    const links = linkedinGuidanceLinks(["heat pump installer", "HVAC & controls"]);
     expect(links[0]).toEqual({
       label: "LinkedIn jobs: heat pump installer",
-      url: "https://www.linkedin.com/jobs/search/?keywords=heat%20pump%20installer&location=Portland%2C%20OR",
+      url: "https://www.linkedin.com/jobs/search/?keywords=heat%20pump%20installer",
     });
     expect(links[1]!.url).toBe(
-      "https://www.linkedin.com/jobs/search/?keywords=HVAC%20%26%20controls&location=Portland%2C%20OR",
+      "https://www.linkedin.com/jobs/search/?keywords=HVAC%20%26%20controls",
     );
     expect(links[2]!.url).toContain("keywords=heat%20pump%20installer%20HVAC%20%26%20controls");
     expect(links).toHaveLength(3);
   });
 
-  it("omits the location parameter when none is given", () => {
+  it("builds one link for a single keyword", () => {
     expect(linkedinGuidanceLinks(["solar"])).toEqual([
       { label: "LinkedIn jobs: solar", url: "https://www.linkedin.com/jobs/search/?keywords=solar" },
     ]);
@@ -345,7 +345,7 @@ describe("exploreField", () => {
 describe("what the person typed (technical-plan.md D56)", () => {
   it("is not in the explore prompt, and comes back in the profile", async () => {
     const MARKER = "TYPED-INPUT-MARKER-7f3a";
-    const typed = setInputs(profileWithField(), { resume: `resume ${MARKER}`, notes: `notes ${MARKER}` });
+    const typed = setResumeInput(profileWithField(), `resume ${MARKER}`);
     const llm = fakeLlm([output()]);
     const result = await exploreField({ sessionId: SESSION_ID, profile: typed, fieldId: "F1" }, { llm, reference, tools: [] });
 

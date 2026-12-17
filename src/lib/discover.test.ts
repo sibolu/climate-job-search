@@ -50,7 +50,7 @@ import {
   endsInManager,
   hasTitleFocus,
 } from "./discover";
-import { CLIMATE_AREAS } from "./elicit";
+import { CLIMATE_AREAS } from "./climate-areas";
 import type { CallMetrics, Llm, StreamText, StructuredRequest } from "./llm";
 import {
   type Profile,
@@ -62,8 +62,7 @@ import {
   serializeProfile,
   setCardExcluded,
   setFieldStatus,
-  setInputs,
-  setPreference,
+  setResumeInput,
   setRoleSelected,
 } from "./profile";
 
@@ -634,26 +633,28 @@ describe("level words (technical-plan.md D48)", () => {
     expect(second.profile.roles.map((r) => r.title)).toEqual(["Video Producer"]);
   });
 
-  it("the prompt asks for plain occupations at companies, and seniority is not sent", () => {
+  it("the prompt asks for plain occupations at companies, and names no seniority", () => {
     expect(DISCOVER_SYSTEM_PROMPT_CATALOGUE).toContain("carries no level");
     expect(DISCOVER_SYSTEM_PROMPT_CATALOGUE).not.toMatch(/employer/i);
     expect(DISCOVER_SYSTEM_PROMPT_CATALOGUE).not.toMatch(/seniority/i);
-    const profile = setPreference(fixture("videographer"), "seniority", "director or above", "stated");
-    const prefs = renderPreferencesForDiscover(profile);
-    expect(prefs).not.toMatch(/seniority|director/i);
-    expect(buildDiscoverMessage(profile, CATALOGUE)).not.toContain("director or above");
+  });
+
+  it("asks about no location, work mode or retraining appetite in either prompt", () => {
+    for (const prompt of [DISCOVER_SYSTEM_PROMPT_CATALOGUE, DISCOVER_SYSTEM_PROMPT_MEMORY]) {
+      expect(prompt).not.toMatch(/work mode|retraining appetite|their location/i);
+    }
   });
 
   it("sends named climate areas as an unordered set, and no line when none is named (D54)", () => {
     const base = fixture("videographer");
     const withInterests = (values: string[]) => ({
       ...base,
-      preferences: { ...base.preferences, climateInterests: { values, source: "stated" as const } },
+      preferences: { ...base.preferences, climateInterests: values },
     });
     expect(renderPreferencesForDiscover(withInterests(["Energy", "Carbon Removal"])).split("\n")).toContain(
-      "- Climate interests (areas named, in no order of preference): Energy; Carbon Removal (stated)",
+      "- Climate interests (areas named, in no order of preference): Energy; Carbon Removal",
     );
-    expect(renderPreferencesForDiscover(withInterests(["open to suggestions"]))).not.toMatch(/climate interests/i);
+    expect(renderPreferencesForDiscover(withInterests([]))).not.toMatch(/climate interests/i);
     expect(DISCOVER_SYSTEM_PROMPT_CATALOGUE).toContain("Climate interests set the order, never the list");
   });
 
@@ -679,6 +680,21 @@ describe("level words (technical-plan.md D48)", () => {
     expect(renderPreferencesForDiscover(allRemoved)).not.toContain("- Skills:");
   });
 
+  it("sends each card's highlights one per line, and never a skill the person removed", () => {
+    const base = fixture("videographer");
+    const profile = {
+      ...base,
+      cards: base.cards.map((c, i) => (i === 0 ? { ...c, skills: [...c.skills, "Drone Piloting"] } : c)),
+      skills: { ...base.skills, excluded: [...base.skills.excluded, "drone piloting"] },
+    };
+    const cards = renderCardsForDiscover(profile);
+    expect(cards).toContain(`- Highlights:\n  - ${profile.cards[0]!.highlights[0]!}\n`);
+    expect(cards).toContain("field production");
+    for (const text of [cards, buildDiscoverMessage(profile), buildDiscoverMessage(profile, CATALOGUE)]) {
+      expect(text).not.toMatch(/drone piloting/i);
+    }
+  });
+
   it("shows the catalogue's roles without their level modifiers", () => {
     const roles: CatalogueRole[] = CAT_ROLES.map((r, i) => (i === 0 ? { ...r, title: `Senior ${r.title} II` } : r));
     expect(renderCatalogue(CAT_FIELDS, roles)).toBe(renderCatalogue(CAT_FIELDS, CAT_ROLES));
@@ -688,7 +704,7 @@ describe("level words (technical-plan.md D48)", () => {
 describe("what the person typed (technical-plan.md D56)", () => {
   it("is not in the discovery prompt, and comes back in the profile", async () => {
     const MARKER = "TYPED-INPUT-MARKER-7f3a";
-    const typed = setInputs(fixture("videographer"), { resume: `resume ${MARKER}`, notes: `notes ${MARKER}` });
+    const typed = setResumeInput(fixture("videographer"), `resume ${MARKER}`);
     const llm = fakeLlm([output()]);
     const result = await discoverFields({ sessionId: SESSION_ID, profile: typed }, { llm, catalogue: reference });
 
@@ -725,13 +741,14 @@ describe("the two system prompts (technical-plan.md D61)", () => {
   // deliberate change to that arm updates the hash in the same commit; the
   // message hash also moves if the videographer fixture or a renderer does.
   // The prompt hash was re-pinned once, when both arms began naming a role by
-  // its occupation, one to three per field (technical-plan.md D72).
+  // its occupation, one to three per field (technical-plan.md D72), and again
+  // when cards became resume highlights and the guessed preferences went.
   it("the catalogue arm's prompt and message are pinned", () => {
     expect(sha256(DISCOVER_SYSTEM_PROMPT_CATALOGUE)).toBe(
-      "66b7095d83fcd66a598347e4a20d8fa0977e81f3031ceceaf17bdc74b81bf9f5",
+      "d6c69d75673226aca8f52318161616e918666f7beffca6236ec13c2ac6377faf",
     );
     expect(sha256(buildDiscoverMessage(fixture("videographer"), CATALOGUE))).toBe(
-      "467bb41a289caa3b3a531ab0180d9a560a2a57b4e5a74ddc0c0cd17db94b955a",
+      "3deb38ea3f53bf9060bfc8d9ba9cf0e2493eaf74a900fdb1a27e5a7a3aafe530",
     );
   });
 
@@ -1173,7 +1190,7 @@ describe("memory mode validation (technical-plan.md D61)", () => {
 describe("memory mode profile writes (technical-plan.md D61)", () => {
   it("runs on the memory prompt and schema when no catalogue is passed, and writes no Ref and no source", async () => {
     const MARKER = "TYPED-INPUT-MARKER-2d2";
-    const typed = setInputs(fixture("videographer"), { resume: `resume ${MARKER}`, notes: `notes ${MARKER}` });
+    const typed = setResumeInput(fixture("videographer"), `resume ${MARKER}`);
     const llm = fakeLlm([memoryOutput()]);
     const result = await discoverFields({ sessionId: SESSION_ID, profile: typed }, { llm });
 
