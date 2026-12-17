@@ -126,8 +126,13 @@ export function resumeProblem(text: string): string | undefined {
 export const NO_EXPERIENCE_TEXT =
   "I couldn't find any work experience in that. Add a job title and what you did there, then try again.";
 
-/** The secondary button beside "Find climate roles" on the Resume page. */
-export const REVIEW_SKILLS_LABEL = "Review my skills first";
+/**
+ * The secondary button beside "Find climate roles" on the Resume page:
+ * "first" only while there is a resume still to read.
+ */
+export function reviewSkillsLabel(resumeRead: boolean): string {
+  return resumeRead ? "Review my skills" : "Review my skills first";
+}
 
 // ---------------------------------------------------------------------------
 // The interest question (technical-plan.md D54)
@@ -191,6 +196,11 @@ export function findRolesGate(p: Profile): FindRolesGate {
 
 /** Resume lines a card shows before "Show N more". */
 export const HIGHLIGHTS_SHOWN = 3;
+
+/** Highlights → the card editor's text box: a blank line between them, since a long one wraps. */
+export function highlightsToText(highlights: readonly string[]): string {
+  return highlights.join("\n\n");
+}
 
 /** The card editor's text box → highlights: one per line, bullet marks and blank lines dropped. */
 export function highlightsFromText(text: string): string[] {

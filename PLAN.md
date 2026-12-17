@@ -17,9 +17,10 @@ in each phase's table. Every phase also starts with your kickoff prompt
 ## Waiting on you
 
 - **Phase 2k (straight to climate roles), now, G2k.1:** built on `phase-2k`,
-  PR into `dev` open. Nobody has looked at the new screens in a browser yet.
-  Next: try it on your own resume, run `/code-review` in a fresh session,
-  merge, then open the dev site on your phone. Testers start from scratch
+  PR into `dev` open. Claude walked every screen in a browser at laptop and
+  phone width on a fictional resume (2026-12-17). Next: try it on your own
+  resume, run `/code-review` in a fresh session, merge, then open the dev
+  site on a real phone. Testers start from scratch
   after the release, so tell them when it ships.
 - **Phase 2l (a UX research agent), not urgent:** needs a working session
   with you before anything is built.
@@ -559,6 +560,7 @@ content.
 | 2f.5 | Judge calibration. You label a sample of discovery and search outputs with the rubric; agreement between judge and labels is measured; the rubric is revised until agreement clears the threshold set in the spec | **`YOU`** label; Claude (Fable) revises | Agreement figure recorded in `docs/eval-spec.md` | `[TO SPEC]` |
 | 2f.6 | Batch mode in `llm.ts` for the runner (Message Batches, half price, no streaming), reachable only from the runner | Claude (Opus) | A corpus run completes through batches at the logged cost | `[TO SPEC]` |
 | 2f.7 | Baseline run: the memory arm over the corpus, step level and end to end, scored; numbers and cost in `docs/technical-plan.md` §6 | Claude (Opus) | The baseline table is the first entry in `docs/eval-spec.md` results | `[TO SPEC]` |
+| 2f.8 | Golden resumes in `pnpm test`. A fixed set of 5–8 fictional resumes from the 2f.3 corpus, each committed with its expected outputs (areas of expertise per card, fields, roles) and its recorded model responses from a 2f.2 run. A vitest suite replays the recordings through the real lib code (`cards.ts` verbatim matching, the discover validator, `profile.ts`), with no API call, and asserts each resume still produces its expected outputs, so a code change that breaks them fails `pnpm test`. Re-recording is an explicit command whose diff you review; a prompt change is judged by the eval, not by this suite. Widens the "unit tests cover pure logic only" rule in CLAUDE.md to replayed recordings; decision appended. Shares expected outputs with 2j.1 rather than writing a second set | Claude (Opus); **`YOU`** review the expected outputs | `pnpm test` runs the golden suite offline in under 10s; a deliberate break in `verbatimSlice` or the discover validator fails it | `[TO SPEC]` |
 | G2f | Review the baseline and the spec | **`YOU`** | Spec and thresholds approved | `[TO SPEC]` |
 
 ### Phase 2g — Arm comparison `[TO SPEC]`

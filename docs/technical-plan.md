@@ -772,8 +772,19 @@ one found word for word in the paste and none dropped.
 | Data scientist, no area picked | `try:discover` | 5 fields, 8 roles, all checks pass | $0.195 | 40.0s |
 
 So "Find climate roles" from a paste is a wait of about a minute. A paste now
-makes one model call where it made two. The screens were not
-opened in a browser (no browser runs unless the user asks): G2k.1 does that.
+makes one model call where it made two.
+
+Browser run, at the user's request (Playwright, isolated, local stack, the
+fictional web-designer resume, 1280px and 390px wide): gate, Resume, the
+empty-paste message, area pills, one "Find climate roles" run from paste to
+Roles in about a minute, Skills & experience (edit, leave out, remove a
+skill), one search written, the Resume page after reading. No sideways
+scroll at 390px; focus moves to each new screen; one `h1` per screen. Fixed
+from what it showed: card titles are now "Job title at Organisation" (the
+longer form read badly inside the Roles screen's sentences), the tick's
+spacing, a heading-to-note gap, the editor's Save and Cancel sizes and
+where focus lands, and "Review my skills" without "first" once the resume
+is read.
 
 `pnpm db:start` failed at first: the linked hosted project pins
 `postgrest:v17.1`, which the public registry does not have. The stack ran

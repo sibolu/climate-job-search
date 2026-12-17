@@ -74,7 +74,7 @@ export const MAX_HIGHLIGHTS_PER_CARD = 8;
 export const CardDraftSchema = z.object({
   title: z
     .string()
-    .describe('The job title and organisation as the text writes them, e.g. "Data analyst, City Transit Authority". Under ten words.'),
+    .describe('The job title and the organisation\'s name in the text\'s own words, joined by "at": "Data analyst at City Transit Authority". Under ten words.'),
   years: z
     .string()
     .nullable()
@@ -132,7 +132,7 @@ export const CARDS_SYSTEM_PROMPT = `You turn a person's pasted resume or profile
 
 An experience card is one coherent piece of work, in three parts:
 
-- Title: the job title and organisation, as the text writes them.
+- Title: the job title and the organisation's name, in the text's own words, joined by "at": "Senior Product Designer at Kettle & Vine". Only those two: leave out places, dates, team names and anything in brackets. The title is dropped into sentences such as "… shows you can run usability research", so it has to read as a short name for the experience. For a degree, name it and the school: "PhD in Economics, Western Bay University".
 - Highlights: lines copied from the text that say what the person did and what came of it. These are their words, not yours.
 - Skills: ${String(MIN_SKILLS_PER_CARD)} to ${String(MAX_SKILLS_PER_CARD - 1)} areas of expertise those highlights demonstrate, each a noun phrase of two to four words and never more than ${String(MAX_SKILL_WORDS)}. This is the only part you write yourself.
 
@@ -155,7 +155,7 @@ Prefer the narrower phrase when the text supports it ("clinical trial data manag
 
 How to choose cards:
 
-- Aim for ${String(MIN_CARDS)} to ${String(MAX_CARDS)} cards, most recent and most substantial first. One card per role, project or business. Split a long role only when it contains two genuinely different bodies of work, and then add a few words after the organisation that say which one this is.
+- Aim for ${String(MIN_CARDS)} to ${String(MAX_CARDS)} cards, most recent and most substantial first. One card per role, project or business. Split a long role only when it contains two genuinely different bodies of work, and then add a few words after the organisation that say which one this is ("Data scientist at Tollgate Market, forecasting").
 - If the text is too thin to support ${String(MIN_CARDS)} cards, return fewer. Never pad, and never merge unrelated work to reach a count.
 - Include work the person may not think is relevant to climate, including self-employment, academic work and early-career roles. Deciding what is relevant is not your job here.
 

@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 
 import type { Profile } from "@/lib/profile";
-import { FIND_ROLES_PILL, REVIEW_SKILLS_LABEL, findRolesGate, resumeProblem, resumeView } from "@/lib/screens";
+import { FIND_ROLES_PILL, findRolesGate, resumeProblem, resumeView, reviewSkillsLabel } from "@/lib/screens";
 
 import ClimateInterests from "./ClimateInterests";
 import StartOverDialog from "./StartOverDialog";
@@ -25,10 +25,12 @@ export interface ResumeScreenProps {
 
 /** The two ways on, side by side: the one we want most people to take, and the detour. */
 function NextStep({
+  resumeRead,
   disabled = false,
   onFindRoles,
   onReview,
 }: {
+  resumeRead: boolean;
   disabled?: boolean;
   onFindRoles: () => void;
   onReview: () => void;
@@ -39,7 +41,7 @@ function NextStep({
         {FIND_ROLES_PILL.label}
       </button>
       <button type="button" className="cc-btn-secondary" onClick={onReview}>
-        {REVIEW_SKILLS_LABEL}
+        {reviewSkillsLabel(resumeRead)}
       </button>
     </div>
   );
@@ -99,6 +101,7 @@ function ResumeEntry({
         ) : null}
         <ClimateInterests profile={profile} onToggle={onToggleInterest} />
         <NextStep
+          resumeRead={false}
           onFindRoles={() => submit(onReadAndFindRoles)}
           onReview={() => submit(onReadAndReview)}
         />
@@ -165,7 +168,7 @@ export default function ResumeScreen({
       )}
       <div className="cc-resume-card">
         <ClimateInterests profile={profile} onToggle={onToggleInterest} />
-        <NextStep disabled={!gate.enabled} onFindRoles={onFindRoles} onReview={onReview} />
+        <NextStep resumeRead disabled={!gate.enabled} onFindRoles={onFindRoles} onReview={onReview} />
         <p className="cc-note">
           {gate.enabled
             ? gate.note

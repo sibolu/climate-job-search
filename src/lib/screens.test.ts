@@ -30,6 +30,8 @@ import {
   MAX_LOG_LINES,
   resumeProblem,
   resumeView,
+  highlightsToText,
+  reviewSkillsLabel,
 } from "./screens";
 import { CLIMATE_AREAS } from "./climate-areas";
 import {
@@ -565,5 +567,18 @@ describe("testVersionLabel (technical-plan.md D75)", () => {
     for (const value of [undefined, "", "production", "prod", "DEV", " dev", "development", "preview"]) {
       expect(testVersionLabel(value)).toBeNull();
     }
+  });
+});
+
+describe("the Resume page's second button and the card editor's text", () => {
+  it('says "first" only while there is a resume still to read', () => {
+    expect(reviewSkillsLabel(false)).toBe("Review my skills first");
+    expect(reviewSkillsLabel(true)).toBe("Review my skills");
+  });
+
+  it("puts a blank line between highlights and reads them back unchanged", () => {
+    const highlights = ["Ran 14 interviews, then five test rounds.", "Mobile bounce fell to 18%."];
+    expect(highlightsToText(highlights)).toBe(highlights.join("\n\n"));
+    expect(highlightsFromText(highlightsToText(highlights))).toEqual(highlights);
   });
 });

@@ -275,6 +275,18 @@ input {
   border-color: var(--disabled);
 }
 
+/* The one that commits, beside a plain outline button of the same size. */
+.cc-btn-outline.cc-btn-outline-main {
+  color: var(--green);
+  font-weight: 600;
+  border-color: var(--green);
+}
+
+/* A section's one-line note sits tight under its heading. */
+.cc-h3 + .cc-note {
+  margin: -4px 0 0;
+}
+
 /* Sits beside .cc-btn at the same size: clearly a button, clearly second. */
 .cc-btn-secondary {
   font-size: 14px;
@@ -314,9 +326,10 @@ input {
 }
 
 .cc-pill[aria-pressed="true"]::before {
-  content: "✓ ";
+  margin-right: 5px;
+  content: "✓";
   /* The same tick, silent to screen readers, where the browser supports it: aria-pressed already says it. */
-  content: "✓ " / "";
+  content: "✓" / "";
 }
 
 .cc-chip {
@@ -368,6 +381,10 @@ input {
   margin: 20px 0 0;
   padding: 0;
   min-width: 0;
+}
+
+.cc-resume-card > .cc-interests:first-child {
+  margin-top: 0;
 }
 
 .cc-interests legend {

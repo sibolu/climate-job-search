@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import type { Card, Profile } from "@/lib/profile";
 import { activeCardSkills, activeSkills } from "@/lib/profile";
-import { FIND_ROLES_PILL, HIGHLIGHTS_SHOWN, findRolesGate, highlightsFromText } from "@/lib/screens";
+import { FIND_ROLES_PILL, HIGHLIGHTS_SHOWN, findRolesGate, highlightsFromText, highlightsToText } from "@/lib/screens";
 
 export interface SkillsExperienceProps {
   profile: Profile;
@@ -169,7 +169,7 @@ interface CardEditorProps {
 function CardEditor({ card, onSave, onCancel }: CardEditorProps) {
   const [draft, setDraft] = useState({
     title: card.title,
-    highlights: card.highlights.join("\n"),
+    highlights: highlightsToText(card.highlights),
     skills: card.skills.join(", "),
   });
 
@@ -178,9 +178,9 @@ function CardEditor({ card, onSave, onCancel }: CardEditorProps) {
 
   return (
     <article className="cc-card" aria-label={`Editing ${card.title}`}>
-      <Labelled label="Title" value={draft.title} onChange={set("title")} />
+      <Labelled label="Title" value={draft.title} onChange={set("title")} autoFocus />
       <Labelled
-        label="What you did, one line each"
+        label="What you did, one per line"
         value={draft.highlights}
         onChange={set("highlights")}
         multiline
@@ -189,7 +189,7 @@ function CardEditor({ card, onSave, onCancel }: CardEditorProps) {
       <div className="cc-card-footer">
         <button
           type="button"
-          className="cc-btn-secondary"
+          className="cc-btn-outline cc-btn-outline-main"
           disabled={draft.title.trim() === ""}
           onClick={() =>
             onSave({
@@ -218,11 +218,14 @@ function Labelled({
   value,
   onChange,
   multiline = false,
+  autoFocus = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   multiline?: boolean;
+  /** Editing starts here: the button that opened the editor is gone. */
+  autoFocus?: boolean;
 }) {
   return (
     <label className="cc-edit-label">
@@ -237,6 +240,8 @@ function Labelled({
       ) : (
         <input
           className="cc-field-input"
+          // The editor replaces the card the person was on, so focus starts here.
+          autoFocus={autoFocus}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
