@@ -2,10 +2,6 @@
 
 ## Preferences
 
-- **Location:** Portland, OR; open to the Pacific Northwest
-- **Work mode:** hybrid preferred, remote fine, no more than 25% travel
-- **Seniority:** mid-level, 7 years in (inferred)
-- **Retraining appetite:** low, willing to take a short course but not a degree
 - **Climate interests:** regenerative agriculture, forestry, community solar
 - **Salary floor:** 75k
 
@@ -13,25 +9,27 @@
 
 ### C1: Documentary series on regenerative farms
 - **Years:** 2019–2022
-- **Situation:** Three-person studio hired by a regional food nonprofit to profile eight farms transitioning to no-till and cover crops.
-- **Actions:** Scouted and scheduled shoots across two states, ran interviews with farmers and agronomists, directed a second shooter, edited eight 12-minute episodes and cut social versions.
-- **Results:** 1.2M views across platforms; the series was licensed by a public broadcaster and used by the nonprofit in a grant application that was funded.
+- **Highlights:**
+  - I scouted and scheduled shoots across Oregon and Washington over six months
+  - ran all the on-camera interviews with farmers and agronomists, directed the second shooter, and cut eight 12-minute episodes plus vertical social versions of each
+  - The series did 1.2M views across platforms, a public broadcaster licensed it for their regional block
 - **Skills:** field production, interviewing, documentary editing, story structure, client management
 - **Excluded:** no
 
 ### C2: Product launch videos for an outdoor gear brand
 - **Years:** 2022–2024
-- **Situation:** In-house contract at a mid-size outdoor apparel company during two product cycles.
-- **Actions:** Wrote shot lists from product briefs, shot studio and on-location footage, delivered 30+ cuts for web, retail screens and paid social; managed color and versioning.
-- **Results:** Launch videos beat prior-cycle click-through by 35%; the brand renewed the contract for a second year.
+- **Highlights:**
+  - wrote the shot lists, shot in studio and on location in the Gorge and on the coast
+  - Owned color and the versioning matrix (aspect ratios, lengths, localized supers).
+  - Launch videos beat the previous cycle's click-through by 35% and they renewed me for a second year.
 - **Skills:** commercial production, color grading, versioning for channels, working from briefs
 - **Excluded:** no
 
 ### C3: Wedding videography business
 - **Years:** 2015–2019
-- **Situation:** Ran a solo wedding videography business for three years before moving into documentary work.
-- **Actions:** Sales, contracts, shooting and editing roughly 25 weddings a year.
-- **Results:** Consistent five-star reviews; sold the client list when winding down.
+- **Highlights:**
+  - Solo wedding videography business.
+  - Kept five-star reviews across the three years
 - **Skills:** small business operations, client communication, fast turnaround editing
 - **Excluded:** yes
 

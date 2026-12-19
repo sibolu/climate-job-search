@@ -23,6 +23,9 @@ environment, the hard constraints, and the rules each module enforces.
   `src/components/shell/` or any user-facing string.** It holds the copy and
   layout principles with the examples that produced them; add a principle in
   the same commit as the decision that produced it.
+- **Read the page's section in `docs/user-experience.md` before changing a
+  page**: the one action we want there, why it is worth it to the person,
+  and what testers liked. Update it in the same commit.
 - **Keep `docs/data-flow.html` current.** Two flows (paste → fields and
   roles, ticked roles → LinkedIn searches): one box per Anthropic API call with links to its
   prompt, and which `profile.md` sections each call or click reads and
@@ -50,7 +53,7 @@ environment, the hard constraints, and the rules each module enforces.
   exclude experiences. One person's information is never used as an example
   for another without consent.
 - **No user data stored server-side.** Route handlers are stateless. The
-  profile (the pasted resume and notes included, kept under `## Inputs`),
+  profile (the pasted resume included, kept under `## Inputs`),
   chat, and query feedback live in the browser's `localStorage` and are resent
   each turn. There are two server-side writes: the anonymous `llm_usage` row
   (random session id, model, tokens, cost, duration, step name — no content,
@@ -84,7 +87,7 @@ Node 24, pnpm 12 (pinned via `packageManager` in `package.json`).
 | `pnpm codes:list` | Every code's key prefix, cap, running total, disabled flag and creation time |
 | `pnpm codes:set <key-prefix> [--cap <usd>] [--disable\|--enable]` | Change one code's cap or switch it off/on, found by key prefix. Each `codes:*` command prints the database host it is talking to first |
 | `pnpm try:*` (all four below) | Each needs `ACCESS_CODE` and the local Supabase stack, which holds the code's budget: every call is charged to that code (D71). Each exits non-zero with a plain sentence when `ACCESS_CODE` is missing or malformed, and never prints the code, its key, cap or total |
-| `pnpm try:cards <resume.txt> [out.md]` | Stage 1.1 live: pasted text → experience cards; prints profile.md (the pasted text kept under `## Inputs`, D56), non-zero if a card lacks S/A/R or an area of expertise, or any expertise phrase runs over six words (D48) |
+| `pnpm try:cards <resume.txt> [out.md]` | Stage 1.1 live: pasted text → experience cards; prints profile.md (the pasted text kept under `## Inputs`, D56), non-zero if a card lacks resume lines or an area of expertise, if the model reworded a line (decisions.md 2026-12-17-default-2), or any expertise phrase runs over six words (D48) |
 | `pnpm try:discover <profile.md> [out.md] [--catalogue] [--interest=<area>[,<area>…]]` | Stage 1.4 live, no web (D44) → ranked fields and roles. By default memory mode, as the app runs it (D61): no reference tables read (the stack is still needed for the code's budget); non-zero if any field or role lacks a card citation, carries a `Ref` or a source, has a URL in its text, or a role title carries a level word (D48), ends in "Manager" or carries a focus after a comma or in brackets (D72, D74). `--catalogue` runs the evaluation's catalogue arm instead, reading the local Supabase stack; non-zero if any lacks a card citation, cites a URL the catalogue does not list, has a URL in its text (D66), or carries a level word, a title ending in "Manager" or a focus in its title. A cited card with no evidence line is a warning. `--interest` takes a comma-separated list of the six climate areas (`CLIMATE_AREAS`) and sets the picks the way the pills do (D54) |
 | `pnpm try:explore <profile.md> <fieldId> [out.md]` | Stage 2.2 live: field drill-down; non-zero if any blocked host was fetched or cited |
 | `pnpm try:queries <profile.md> [out.md] [--tick R1,R4] [--revise]` | Stage 2b.8 live: one LinkedIn query per selected role across all fields (decisions.md D47); non-zero unless every selected role has one live query naming it. `--tick` ticks those roles first, as the Roles screen would; `--revise` then revises from a scripted "bad fit" feedback |
@@ -203,7 +206,8 @@ Supabase, ever. Concretely:
 - `llm_usage` has no content columns and none may be added — no prompts, no
   completions, no resume or chat text, no identifiers. CHECK constraints keep
   it that way: `session_id` must be exactly the 32 hex chars `newSessionId()`
-  produces and `step` must be one of the six `StepName` values, so neither
+  produces and `step` must be one of the step names (the `StepName` values, plus
+  `elicit`, kept for old rows), so neither
   column can carry free text (docs/decisions.md D22).
 - `access_codes` (migration `20261126090000_access_codes.sql`,
   docs/decisions.md D67) has `code_key` (exactly 32 hex chars, CHECK),
@@ -300,14 +304,13 @@ const { value } = await llm().structured({ step: "cards", sessionId, system, mes
   with the error code and undercounts. No call is unmetered: the `try:*`
   scripts and `smoke:llm` charge `ACCESS_CODE`. The check is before a call
   and the charge after it, so a code can overshoot its cap by the calls in
-  flight when it crosses it, and the turn in which it crosses can be refused
-  between its calls (a `cards` turn makes two) with that turn's output lost;
+  flight when it crosses it;
   keep an organisation-level spend limit in the Claude Console as the
   backstop. `llm_usage` is untouched: no column added, no row linked to a
   code (D22).
 - **Model per step** (`MODEL_BY_STEP`, docs/decisions.md D2, D44, D52,
-  D62): `discover` runs on `claude-fable-5-2` (D62); the other five steps
-  (`cards`, `elicit`, `explore`, `queries`, `revise`) run on
+  D62): `discover` runs on `claude-fable-5-2` (D62); the other four steps
+  (`cards`, `explore`, `queries`, `revise`) run on
   `claude-opus-5-5` (D52). `ModelId` and `PRICE_PER_MTOK` carry all three
   ids, `claude-sonnet-5-5` included, so a later switch is a one-line table
   change. Adaptive thinking on every call (`budget_tokens` and disabled
@@ -403,14 +406,18 @@ for a call made under an access code, that code's running total (D69).
   session has a key (D71), so every call is metered.
 
 - The browser names what it wants through `TurnInput`: `message` (the
-  pasted text on Start, and "Find climate roles"; the interest pills are
-  local edits and send no turn, D54), `selectedRoles` (write one LinkedIn search per selected role; no
+  pasted text, and "Find climate roles"; the interest pills are local edits
+  and send no turn, D54), `selectedRoles` (write one LinkedIn search per selected role; no
   payload, the server reads `Selected: yes` from the profile it is sent,
   decisions.md D47) and `feedback` (revise; still dispatched, but
   nothing in the browser sends it). The one remaining text convention, `exploreChatText`
   in `workspace.ts`, serves the `explore` step that only scripts reach (D39);
   the "Find climate roles" pill is `FIND_ROLES_PILL` in `screens.ts`, which
   `turn.ts` re-exports as `GO_PILL`. Change text there, never inline.
+- **"Find climate roles" on the Resume page is two turns sent back to back**
+  (`cards`, then `discover`) as one wait: `run` in `AppShell.tsx`. Each turn's
+  profile is saved as it lands, so a failed second turn keeps what the first
+  read (decisions.md 2026-12-17-default-1).
 - User-facing error text comes only from `turnErrorMessage`; the route logs
   the error class and step, never the message or the body. It has one
   sentence per `LlmBudgetError` reason, each saying that what the person has
@@ -419,18 +426,18 @@ for a call made under an access code, that code's running total (D69).
   export nothing but segment config and handlers (Next 16 build check);
   `route.test.ts` pins the literal to `MAX_DURATION_SECONDS`.
 - Client components import only browser-safe modules: `profile.ts`,
-  `session.ts`, `workspace.ts`, `turn-stream.ts`, `boards.ts`, `elicit.ts`
-  (its `llm` import is type-only), `screens.ts`, `profile-summary.ts` and
+  `session.ts`, `workspace.ts`, `turn-stream.ts`, `boards.ts`,
+  `climate-areas.ts`, `screens.ts`, `profile-summary.ts` and
   `access-code.ts` (Web Crypto only, no imports). `cards.ts` and `budget.ts`
   are server-only.
 - The UI is `src/components/shell/` (technical-plan.md §2, D37, D42, D43,
   D47–D51, D53–D57): one centred column under a four-item nav (Resume,
-  Highlights, Roles, Searches), no rail, no tabs, no composer, and no
+  Skills & experience, Roles, Searches), no rail, no tabs, no composer, and no
   feedback screen; the only "Start over" is on the Resume page, behind
   `StartOverDialog.tsx`. `save-file.ts` in that folder is the component-side
   download helper (profile and session JSON). Pure screen logic (which
-  screen, nav gating, the Start text and Resume page view, the one interest
-  question's label, note and pills, the "Find climate roles" gate, log
+  screen, nav gating, the Resume page view and what stops a paste being read,
+  the one interest question's label, note and pills, the "Find climate roles" gate, log
   lines, role groups, card ids rendered as titles, the write-searches label,
   search cards, the `APP_ENV` test-version marker) is in `src/lib/screens.ts`, and the drawer's readable summary
   in `src/lib/profile-summary.ts`, both with unit tests; components hold no
@@ -498,10 +505,25 @@ included; no operator passcode and no accounts (docs/technical-plan.md §1
 - `session.ts` owns what the browser stores and sends: the profile text is
   the source of truth, `sessionId` is random and anonymous, and no field may
   carry identity. Route handlers validate bodies with `parseTurnRequest`.
-- The profile has eight sections; the eighth, `## Inputs` (D56), holds the
-  pasted resume and notes as typed. It is written only through `setInputs`,
-  which the browser calls via `recordStartInputs` in `workspace.ts` on Start,
-  before the cards turn is sent. No prompt reads it:
+- **A card's `Highlights` are the person's own resume lines** (decisions.md
+  2026-12-17-default-2). The model picks them; `verbatimSlice` in `cards.ts`
+  finds each in the pasted text and keeps the text's version, and a reworded
+  one is dropped. Never let a model rewrite what a person wrote about
+  themselves.
+- **`Preferences` holds only what the person said**: the climate areas they
+  picked, and lines added by hand. Location, work mode, level and retraining
+  are never asked, inferred or stored (2026-12-17-default-3).
+- **Discovery reads the cards and skills as edited, never `## Inputs`**
+  (2026-12-17-default-5). Read a card's skills through `activeCardSkills`, so
+  a removed skill reaches no prompt.
+- **No backward compatibility during the limited alpha**, until the user says
+  otherwise (2026-12-17-default-4). When the format changes, bump
+  `SESSION_VERSION` in `session.ts`; older sessions start fresh and older
+  exports are refused.
+- The profile has eight sections; one of them, `## Inputs` (D56), holds the
+  pasted resume as typed. It is written only through `setResumeInput`,
+  which the browser calls via `recordResume` in `workspace.ts` before the
+  cards turn is sent. No prompt reads it:
   `serializeProfileForPrompt` leaves the section out, and the cards step
   reads its text from the turn's message.
 

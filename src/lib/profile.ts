@@ -20,20 +20,15 @@
  *
  * ## Preferences
  *
- * - **Location:** Boston, MA
- * - **Work mode:** remote or hybrid
- * - **Seniority:** senior (inferred)
- * - **Retraining appetite:** low, a few months of self-study at most
- * - **Climate interests:** grid, storage, buildings
- * - **Salary floor:** 120k
+ * - **Climate interests:** Energy, Built Environment
  *
  * ## Experience Cards
  *
- * ### C1: Documentary series on regenerative farms
+ * ### C1: Video producer, Small Studio
  * - **Years:** 2019–2022
- * - **Situation:** Small studio, three-person crew, six-month shoot.
- * - **Actions:** Planned shoots, interviewed farmers, edited 8 episodes.
- * - **Results:** 1.2M views; series licensed by a public broadcaster.
+ * - **Highlights:**
+ *   - Planned shoots, interviewed farmers and edited 8 episodes on regenerative farms
+ *   - 1.2M views; series licensed by a public broadcaster
  * - **Skills:** field production, interviewing, editing
  * - **Excluded:** no
  *
@@ -94,19 +89,22 @@
  * > ## Skills
  * > - **Editing:** eight episodes a season
  *
- * ### Notes
- * > Remote only. Open to a short course.
- *
  * ## Session Notes
  *
- * Discussed C1 and F1. Next: ask about willingness to relocate.
+ * Discussed C1 and F1.
  * ```
  *
  * Conventions a hand editor needs to know:
- * - A preference is stated by the user unless it ends with `(inferred)`.
+ * - `Preferences` holds only what the person told the app themselves: the
+ *   climate areas they picked, and any line they added by hand. Nothing here
+ *   is ever guessed from the resume (decisions.md 2026-12-17-default-3).
+ * - A card's `Highlights` are the person's own words: lines copied from the
+ *   resume by `cards.ts`, or text they typed over them. One per indented `-`
+ *   line, commas and all; never reworded by the assistant
+ *   (decisions.md 2026-12-17-default-2). `Skills` are what the assistant inferred.
  * - Lists (`Skills`, `Companies`, `Fields`, `Climate interests`) are
  *   comma-separated on one line. `Sources` are one URL per indented `-` line.
- *   Any list may also be written one item per indented `-` line.
+ *   Any of these lists may also be written one item per indented `-` line.
  * - A value may continue on following lines indented by two spaces.
  * - `Excluded` on a card, `Explored` on a field, `Selected` on a role:
  *   `yes` or `no`.
@@ -127,7 +125,7 @@
  * - Fit reasoning cites cards by ID in the text, e.g. `(C1, C3)`;
  *   `citedCardIds()` extracts them.
  * - `Inputs` holds what the person typed, as typed (technical-plan.md D56):
- *   `### Resume` and `### Notes`, every line written as a `> ` quote and a
+ *   `### Resume`, every line written as a `> ` quote and a
  *   blank line as a bare `>`, so pasted markdown (`## Skills`, `### C1: x`,
  *   `- **Key:** value`) is never read as profile structure. To edit one by
  *   hand, keep the `> ` in front of each line. A block with nothing typed in
@@ -164,8 +162,8 @@
  * `serialize(parse(md))` is idempotent, which keeps per-turn diffs small.
  *
  * `Inputs` follows the item convention: the `## Inputs` heading is always
- * written, `### Resume` and `### Notes` only when they hold text, other
- * blocks after them sorted by title. The text is stored as typed with three
+ * written, `### Resume` only when it holds text, other blocks after it
+ * sorted by title. The text is stored as typed with three
  * normalizations (`normalizeInputText`): CRLF and lone CR become LF, trailing
  * whitespace on a line is dropped, and blank lines before the first and after
  * the last line of text are dropped. Indentation, blank lines inside the text
@@ -179,48 +177,23 @@ import { z } from "zod";
 // Schemas and types
 // ---------------------------------------------------------------------------
 
-export const PreferenceSourceSchema = z.enum(["stated", "inferred"]);
-export type PreferenceSource = z.infer<typeof PreferenceSourceSchema>;
-
-export const PreferenceSchema = z.object({
-  value: z.string(),
-  source: PreferenceSourceSchema,
-});
-export type Preference = z.infer<typeof PreferenceSchema>;
-
-export const ListPreferenceSchema = z.object({
-  values: z.array(z.string()),
-  source: PreferenceSourceSchema,
-});
-export type ListPreference = z.infer<typeof ListPreferenceSchema>;
-
 export const OtherPreferenceSchema = z.object({
   key: z.string(),
   value: z.string(),
-  source: PreferenceSourceSchema,
 });
 export type OtherPreference = z.infer<typeof OtherPreferenceSchema>;
 
+/**
+ * What the person told the app themselves. There is no "inferred" marker
+ * because nothing is inferred (decisions.md 2026-12-17-default-3).
+ */
 export const PreferencesSchema = z.object({
-  location: PreferenceSchema.optional(),
-  workMode: PreferenceSchema.optional(),
-  seniority: PreferenceSchema.optional(),
-  retrainingAppetite: PreferenceSchema.optional(),
-  climateInterests: ListPreferenceSchema.optional(),
-  /** Unknown preference keys, preserved verbatim in file order. */
+  /** The climate areas they picked; empty when they picked none. They rank, never filter (technical-plan.md D54). */
+  climateInterests: z.array(z.string()),
+  /** Any other preference line, written by hand; preserved verbatim in file order. */
   other: z.array(OtherPreferenceSchema),
 });
 export type Preferences = z.infer<typeof PreferencesSchema>;
-
-/** The typed preference keys, in serialization order. */
-export const KNOWN_PREFERENCE_KEYS = [
-  "location",
-  "workMode",
-  "seniority",
-  "retrainingAppetite",
-  "climateInterests",
-] as const;
-export type PreferenceKey = (typeof KNOWN_PREFERENCE_KEYS)[number];
 
 /** Unknown `- **Key:** value` lines inside an item, keyed by the label as typed. */
 export const ExtraSchema = z.record(z.string(), z.string());
@@ -231,9 +204,8 @@ export const CardSchema = z.object({
   title: z.string(),
   /** Free-text period, e.g. `2019–2022`; absent when the resume gave none. */
   years: z.string().optional(),
-  situation: z.string(),
-  actions: z.string(),
-  results: z.string(),
+  /** The person's own words: resume lines copied by `cards.ts`, or their edits to them. One line each. */
+  highlights: z.array(z.string()),
   skills: z.array(z.string()),
   /** Excluded cards stay in the file but the assistant must not use them. */
   excluded: z.boolean(),
@@ -354,7 +326,6 @@ export type ExtraSection = z.infer<typeof ExtraSectionSchema>;
  */
 export const InputsSchema = z.object({
   resume: z.string(),
-  notes: z.string(),
   extra: ExtraSchema,
 });
 export type Inputs = z.infer<typeof InputsSchema>;
@@ -379,12 +350,12 @@ export interface ParseResult {
 }
 
 export function emptyInputs(): Inputs {
-  return { resume: "", notes: "", extra: {} };
+  return { resume: "", extra: {} };
 }
 
 export function emptyProfile(): Profile {
   return {
-    preferences: { other: [] },
+    preferences: { climateInterests: [], other: [] },
     cards: [],
     skills: { confirmed: [], inferred: [], excluded: [], extra: {} },
     fields: [],
@@ -432,16 +403,8 @@ const SECTION_ORDER: SectionKind[] = [
   "notes",
 ];
 
-type InputKey = "resume" | "notes";
-
-/** The two inputs the first screen collects, by their `###` block title. */
-const INPUT_TITLES: Record<InputKey, string> = { resume: "Resume", notes: "Notes" };
-
-const INPUT_ALIASES: Record<string, InputKey> = {
-  resume: "resume",
-  notes: "notes",
-  note: "notes",
-};
+/** The `###` block title the pasted resume is kept under. */
+const RESUME_BLOCK_TITLE = "Resume";
 
 const SECTION_ALIASES: Record<string, SectionKind> = {
   preferences: "preferences",
@@ -479,18 +442,12 @@ const ID_PREFIX: Record<Exclude<SectionKind, "preferences" | "skills" | "inputs"
 
 /** Canonical labels as written to the file. */
 const LABELS = {
-  location: "Location",
-  workMode: "Work mode",
-  seniority: "Seniority",
-  retrainingAppetite: "Retraining appetite",
   climateInterests: "Climate interests",
   confirmed: "Confirmed",
   inferred: "Inferred",
   excludedSkills: "Excluded",
   years: "Years",
-  situation: "Situation",
-  actions: "Actions",
-  results: "Results",
+  highlights: "Highlights",
   skills: "Skills",
   excluded: "Excluded",
   status: "Status",
@@ -526,28 +483,14 @@ function norm(s: string): string {
   return s.toLowerCase().replace(/[^a-z]/g, "");
 }
 
-const PREFERENCE_ALIASES: Record<string, PreferenceKey> = {
-  location: "location",
-  locations: "location",
-  where: "location",
-  workmode: "workMode",
-  mode: "workMode",
-  remote: "workMode",
-  remoteonsite: "workMode",
-  remotehybridonsite: "workMode",
-  onsite: "workMode",
-  seniority: "seniority",
-  level: "seniority",
-  senioritylevel: "seniority",
-  retrainingappetite: "retrainingAppetite",
-  retraining: "retrainingAppetite",
-  appetiteforretraining: "retrainingAppetite",
-  climateinterests: "climateInterests",
-  interests: "climateInterests",
-  areasofinterest: "climateInterests",
-  areasofclimateinterest: "climateInterests",
-  climateareas: "climateInterests",
-};
+/** Labels read as the climate areas the person picked; any other label is an `other` preference. */
+const CLIMATE_INTEREST_LABELS = new Set([
+  "climateinterests",
+  "interests",
+  "areasofinterest",
+  "areasofclimateinterest",
+  "climateareas",
+]);
 
 const SKILL_ALIASES: Record<string, SkillBucket> = {
   confirmed: "confirmed",
@@ -560,21 +503,15 @@ const SKILL_ALIASES: Record<string, SkillBucket> = {
   rejected: "excluded",
 };
 
-type CardKey = "years" | "situation" | "actions" | "results" | "skills" | "excluded";
+type CardKey = "years" | "highlights" | "skills" | "excluded";
 const CARD_ALIASES: Record<string, CardKey> = {
   years: "years",
   year: "years",
   period: "years",
   dates: "years",
   when: "years",
-  situation: "situation",
-  context: "situation",
-  actions: "actions",
-  action: "actions",
-  results: "results",
-  result: "results",
-  outcome: "results",
-  outcomes: "results",
+  highlights: "highlights",
+  highlight: "highlights",
   skills: "skills",
   skill: "skills",
   skillsdemonstrated: "skills",
@@ -731,9 +668,6 @@ const SPACE_RE = /\s/;
 /** `- Key: value` without bold; only accepted for known keys. */
 const PLAIN_KEY_RE = /^\s{0,1}[-*+]\s+([A-Za-z][A-Za-z ]{0,40}?)\s*:\s*(.*)$/;
 const ITEM_HEADING_RE = /^([A-Za-z])\s*[-.]?\s*(\d+)\s*(?:[:\-–—.]\s*|\s+|$)(.*)$/;
-// No leading `\s*`: it makes the scan quadratic on a long run of spaces, and
-// `splitSource` trims the head anyway.
-const SOURCE_TAG_RE = /\((stated|inferred)\)\s*$/i;
 
 function isSpace(ch: string | undefined): boolean {
   return ch !== undefined && SPACE_RE.test(ch);
@@ -883,7 +817,7 @@ function tokenize(md: string, warnings: string[]): RawSection[] {
       if (inputBlock === null) {
         if (isBlank(text)) continue;
         // This warning covers the line itself; a later unquoted one gets its own.
-        inputBlock = { title: INPUT_TITLES.resume, lines: [], warned: !quote };
+        inputBlock = { title: RESUME_BLOCK_TITLE, lines: [], warned: !quote };
         section.blocks.push(inputBlock);
         warnings.push(
           `Line ${i + 1}: text under "## ${section.heading}" before a "###" heading was kept as the resume.`,
@@ -1003,7 +937,7 @@ function isKnownLabel(section: RawSection, label: string): boolean {
   const n = norm(label);
   switch (section.kind) {
     case "preferences":
-      return n in PREFERENCE_ALIASES;
+      return CLIMATE_INTEREST_LABELS.has(n);
     case "skills":
       return n in SKILL_ALIASES;
     case "cards":
@@ -1071,28 +1005,22 @@ function enumValue<T extends string>(
   return undefined;
 }
 
-function splitSource(value: string): { value: string; source: PreferenceSource } {
-  const m = SOURCE_TAG_RE.exec(value);
-  if (!m) return { value: value.trim(), source: "stated" };
-  return {
-    value: value.slice(0, m.index).trim(),
-    source: m[1].toLowerCase() as PreferenceSource,
-  };
-}
-
 /**
- * A list-valued preference (Climate interests). Accepts both documented forms —
- * an inline comma list and one item per indented `-` line — exactly like
- * `Skills` and `Companies`, and picks up an `(inferred)` tag wherever it sits.
+ * Splits a value with one item per line, never on commas: a resume line is a
+ * sentence. A `- ` line starts an item; any other continuation line belongs
+ * to the item above it.
  */
-function listPreferenceValue(lines: string[]): { values: string[]; source: PreferenceSource } {
-  let source: PreferenceSource = "stated";
-  const stripped = lines.map((line) => {
-    const tagged = splitSource(line);
-    if (tagged.source === "inferred") source = "inferred";
-    return tagged.value;
-  });
-  return { values: listValue(stripped), source };
+function lineItems(lines: string[]): string[] {
+  const items: string[] = [];
+  for (const raw of lines) {
+    const l = raw.trim();
+    if (l === "") continue;
+    const bullet = /^[-*+]\s+(.*)$/.exec(l);
+    if (bullet) items.push(bullet[1].trim());
+    else if (items.length === 0) items.push(l);
+    else items[items.length - 1] = `${items[items.length - 1]} ${l}`;
+  }
+  return items.filter((item) => item !== "");
 }
 
 const EVIDENCE_ITEM_RE = /^([A-Za-z]\d+)\s*[:\-–—]\s*(.*)$/;
@@ -1196,24 +1124,16 @@ function assignIds(items: RawItem[], prefix: string, warnings: string[]): void {
 }
 
 function parsePreferences(section: RawSection | undefined, warnings: string[]): Preferences {
-  const prefs: Preferences = { other: [] };
+  const prefs: Preferences = { climateInterests: [], other: [] };
   if (!section) return prefs;
   for (const { label, lines } of section.entries) {
-    const key = PREFERENCE_ALIASES[norm(label)];
-    const { value, source } = splitSource(textValue(lines));
-    if (key === "climateInterests") {
-      const { values, source: listSource } = listPreferenceValue(lines);
-      if (prefs.climateInterests) {
+    if (CLIMATE_INTEREST_LABELS.has(norm(label))) {
+      if (prefs.climateInterests.length > 0) {
         warnings.push(`Preferences: duplicate "${label}"; values were merged.`);
-        prefs.climateInterests.values.push(...values);
-      } else {
-        prefs.climateInterests = { values, source: listSource };
       }
-    } else if (key) {
-      if (prefs[key]) warnings.push(`Preferences: duplicate "${label}"; the last one wins.`);
-      prefs[key] = { value, source };
+      prefs.climateInterests.push(...listValue(lines));
     } else {
-      prefs.other.push({ key: label, value, source });
+      prefs.other.push({ key: label, value: textValue(lines) });
     }
   }
   return prefs;
@@ -1237,9 +1157,7 @@ function parseCards(section: RawSection | undefined, warnings: string[]): Card[]
     const card: Card = {
       id: it.id as string,
       title: it.title,
-      situation: "",
-      actions: "",
-      results: "",
+      highlights: [],
       skills: [],
       excluded: false,
       extra: {},
@@ -1252,10 +1170,8 @@ function parseCards(section: RawSection | undefined, warnings: string[]): Card[]
           if (v) card.years = v;
           break;
         }
-        case "situation":
-        case "actions":
-        case "results":
-          card[key] = textValue(lines);
+        case "highlights":
+          card.highlights.push(...lineItems(lines));
           break;
         case "skills":
           card.skills.push(...listValue(lines));
@@ -1453,14 +1369,14 @@ function parseInputs(section: RawSection | undefined, warnings: string[]): Input
   for (const block of section?.blocks ?? []) {
     const text = bodyText(block.lines);
     const alias = norm(block.title);
-    const known = Object.hasOwn(INPUT_ALIASES, alias) ? INPUT_ALIASES[alias] : null;
-    const id = known ?? `extra:${block.title}`;
+    const isResume = alias === "resume";
+    const id = isResume ? "resume" : `extra:${block.title}`;
     if (seen.has(id)) {
       warnings.push(`Duplicate "### ${block.title}" under "## Inputs" was joined to the first one.`);
     }
     seen.add(id);
-    if (known !== null) {
-      inputs[known] = join(inputs[known], text);
+    if (isResume) {
+      inputs.resume = join(inputs.resume, text);
     } else {
       inputs.extra[block.title] = join(
         Object.hasOwn(inputs.extra, block.title) ? inputs.extra[block.title] : "",
@@ -1515,25 +1431,11 @@ function inlineListLine(label: string, items: string[]): string {
   return keyLine(label, clean.join(", "));
 }
 
-/** One item per indented bullet line (used for sources). */
+/** One item per indented bullet line (sources and a card's highlights). */
 function bulletListLine(label: string, items: string[]): string {
   const clean = items.map((s) => s.trim()).filter((s) => s !== "");
   if (clean.length === 0) return `- **${label}:**`;
   return [`- **${label}:**`, ...clean.map((s) => `  - ${s}`)].join("\n");
-}
-
-/**
- * A list-valued preference. Inline comma list, or one item per bullet line when
- * an item contains a comma — otherwise `parse(serialize(p))` would split that
- * item in two. The `(inferred)` tag rides on the label line in bullet form.
- */
-function listPreferenceLine(label: string, pref: ListPreference): string {
-  const clean = pref.values.map((s) => s.trim()).filter((s) => s !== "");
-  if (!clean.some((s) => s.includes(","))) {
-    return keyLine(label, withSource(clean.join(", "), pref.source));
-  }
-  const head = pref.source === "inferred" ? `- **${label}:** (inferred)` : `- **${label}:**`;
-  return [head, ...clean.map((s) => `  - ${s}`)].join("\n");
 }
 
 /** Item heading: `### C1: Title` on one line. */
@@ -1552,10 +1454,6 @@ function yesNo(b: boolean): string {
   return b ? "yes" : "no";
 }
 
-function withSource(value: string, source: PreferenceSource): string {
-  return source === "inferred" ? `${value} (inferred)` : value;
-}
-
 /** Escapes lines that would otherwise read as headings when parsed back. */
 function verbatimBody(body: string): string {
   return normalizeNewlines(body)
@@ -1569,16 +1467,8 @@ function verbatimBody(body: string): string {
 
 function serializePreferences(p: Preferences): string[] {
   const out: string[] = [];
-  for (const key of KNOWN_PREFERENCE_KEYS) {
-    if (key === "climateInterests") {
-      const pref = p.climateInterests;
-      if (pref) out.push(listPreferenceLine(LABELS[key], pref));
-    } else {
-      const pref = p[key];
-      if (pref) out.push(keyLine(LABELS[key], withSource(pref.value, pref.source)));
-    }
-  }
-  for (const o of p.other) out.push(keyLine(o.key, withSource(o.value, o.source)));
+  if (p.climateInterests.length > 0) out.push(inlineListLine(LABELS.climateInterests, p.climateInterests));
+  for (const o of p.other) out.push(keyLine(o.key, o.value));
   return out;
 }
 
@@ -1586,9 +1476,7 @@ function serializeCard(c: Card): string[] {
   return [
     itemHeading(c.id, c.title),
     keyLine(LABELS.years, c.years ?? ""),
-    keyLine(LABELS.situation, c.situation),
-    keyLine(LABELS.actions, c.actions),
-    keyLine(LABELS.results, c.results),
+    bulletListLine(LABELS.highlights, c.highlights.map((h) => h.replace(/\s+/g, " "))),
     inlineListLine(LABELS.skills, c.skills),
     keyLine(LABELS.excluded, yesNo(c.excluded)),
     ...extraLines(c.extra),
@@ -1681,10 +1569,8 @@ function serializeInputBlock(title: string, text: string): string[] {
 
 function serializeInputs(inputs: Inputs): string[] {
   const blocks: string[][] = [];
-  for (const key of ["resume", "notes"] as const) {
-    if (normalizeInputText(inputs[key]) !== "") {
-      blocks.push(serializeInputBlock(INPUT_TITLES[key], inputs[key]));
-    }
+  if (normalizeInputText(inputs.resume) !== "") {
+    blocks.push(serializeInputBlock(RESUME_BLOCK_TITLE, inputs.resume));
   }
   for (const title of Object.keys(inputs.extra).sort()) {
     blocks.push(serializeInputBlock(title, inputs.extra[title]));
@@ -1793,13 +1679,14 @@ export function activeSkills(p: Profile): string[] {
   return active;
 }
 
-/** Typed preferences that are not yet set (for elicitation). */
-export function missingPreferences(p: Profile): PreferenceKey[] {
-  return KNOWN_PREFERENCE_KEYS.filter((k) => {
-    const v = p.preferences[k];
-    if (!v) return true;
-    return "values" in v ? v.values.length === 0 : v.value.trim() === "";
-  });
+/**
+ * A card's skills minus any the person removed. Every reader of a card's
+ * skills goes through this, so removing a skill on screen removes it from
+ * the card it came from too and it reaches no prompt (technical-plan.md D53).
+ */
+export function activeCardSkills(p: Profile, card: Card): string[] {
+  const removed = new Set(p.skills.excluded.map((s) => s.trim().toLowerCase()));
+  return card.skills.filter((s) => !removed.has(s.trim().toLowerCase()));
 }
 
 function upsertById<T extends { id: string }>(items: T[], item: T): T[] {
@@ -1891,30 +1778,6 @@ export function setQueryText(p: Profile, id: string, text: string): Profile {
 }
 
 /**
- * Files an answer under a free-form preference key (a field's ask, technical-plan.md D43).
- * An existing key (case-insensitive) is replaced in place; otherwise the pair is
- * appended. An empty value removes the key.
- */
-export function addOtherPreference(
-  p: Profile,
-  key: string,
-  value: string,
-  source: PreferenceSource = "stated",
-): Profile {
-  const cleanKey = key.replace(/\s+/g, " ").trim();
-  const cleanValue = value.replace(/\s+/g, " ").trim();
-  if (cleanKey === "") return p;
-  const same = (k: string) => norm(k) === norm(cleanKey);
-  const kept = p.preferences.other.filter((o) => !same(o.key));
-  if (cleanValue === "") return { ...p, preferences: { ...p.preferences, other: kept } };
-  const entry: OtherPreference = { key: cleanKey, value: cleanValue, source };
-  const idx = p.preferences.other.findIndex((o) => same(o.key));
-  const other =
-    idx === -1 ? [...kept, entry] : p.preferences.other.map((o, i) => (i === idx ? entry : o));
-  return { ...p, preferences: { ...p.preferences, other } };
-}
-
-/**
  * Records "Tried it" feedback on a query. `changedAt` defaults to today's
  * date (UTC, `YYYY-MM-DD`); pass it explicitly for deterministic output.
  */
@@ -1936,29 +1799,10 @@ export function setQueryStatus(
   };
 }
 
-/** Sets (or clears, with `undefined`) one of the typed text preferences. */
-export function setPreference(
-  p: Profile,
-  key: Exclude<PreferenceKey, "climateInterests">,
-  value: string | undefined,
-  source: PreferenceSource = "stated",
-): Profile {
-  const preferences = { ...p.preferences };
-  if (value === undefined || value.trim() === "") delete preferences[key];
-  else preferences[key] = { value: value.trim(), source };
-  return { ...p, preferences };
-}
-
-export function setClimateInterests(
-  p: Profile,
-  values: string[],
-  source: PreferenceSource = "stated",
-): Profile {
-  const preferences = { ...p.preferences };
-  const clean = values.map((v) => v.trim()).filter((v) => v !== "");
-  if (clean.length === 0) delete preferences.climateInterests;
-  else preferences.climateInterests = { values: clean, source };
-  return { ...p, preferences };
+/** Replaces the climate areas the person picked; an empty list is a valid answer (technical-plan.md D54). */
+export function setClimateInterests(p: Profile, values: readonly string[]): Profile {
+  const climateInterests = values.map((v) => v.trim()).filter((v) => v !== "");
+  return { ...p, preferences: { ...p.preferences, climateInterests } };
 }
 
 /** Moves a skill into one bucket, removing it from the others (case-insensitive match). */
@@ -2007,16 +1851,9 @@ export function setSessionNotes(p: Profile, notes: string): Profile {
 }
 
 /**
- * Records what the person typed on the first screen (technical-plan.md D56),
- * normalized with `normalizeInputText`. Other Inputs blocks are left alone.
+ * Records the pasted resume (technical-plan.md D56), normalized with
+ * `normalizeInputText`. Other Inputs blocks are left alone.
  */
-export function setInputs(p: Profile, typed: { resume: string; notes: string }): Profile {
-  return {
-    ...p,
-    inputs: {
-      ...p.inputs,
-      resume: normalizeInputText(typed.resume),
-      notes: normalizeInputText(typed.notes),
-    },
-  };
+export function setResumeInput(p: Profile, resume: string): Profile {
+  return { ...p, inputs: { ...p.inputs, resume: normalizeInputText(resume) } };
 }

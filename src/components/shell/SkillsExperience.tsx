@@ -2,64 +2,63 @@
 
 import { useState } from "react";
 
-import { activeSkills, type Card, type Profile } from "@/lib/profile";
-import {
-  FIND_ROLES_PILL,
-  INTEREST_NOTE,
-  QUESTION_LABELS,
-  findRolesGate,
-  interestPills,
-} from "@/lib/screens";
+import type { Card, Profile } from "@/lib/profile";
+import { activeCardSkills, activeSkills } from "@/lib/profile";
+import { FIND_ROLES_PILL, HIGHLIGHTS_SHOWN, findRolesGate, highlightsFromText, highlightsToText } from "@/lib/screens";
 
-export interface HighlightsProps {
+export interface SkillsExperienceProps {
   profile: Profile;
   onExclude: (cardId: string, excluded: boolean) => void;
   onEditCard: (card: Card) => void;
   onRemoveSkill: (skill: string) => void;
-  /** Puts a removed skill back, so a mis-click is not final (technical-plan.md D53). */
   onRestoreSkill: (skill: string) => void;
-  /** Adds or removes one climate area; written locally, no turn (D54). */
-  onToggleInterest: (area: string) => void;
   onFindRoles: () => void;
 }
 
+function HighlightList({ lines }: { lines: readonly string[] }) {
+  return (
+    <ul className="cc-highlights">
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * The Highlights step, top to bottom: the person's skills, the collapsed
- * highlight cards, the one optional interest question (technical-plan.md
- * D54), and one button. Corrections
- * happen here, through the UI — there is no free-text composer (D42) and no
- * rail (technical-plan.md D49). Discovery starts only when the person presses
- * the button (D38).
+ * The Skills & experience screen: the skills read from the resume, then one
+ * card per experience holding the person's own resume lines (decisions.md
+ * 2026-12-17-default-2), and one button. An optional stop: most people reach
+ * their roles straight from the Resume page (2026-12-17-default-1) and come
+ * here to sharpen them. Corrections happen here, through the UI (D42).
  */
-export default function Highlights({
+export default function SkillsExperience({
   profile,
   onExclude,
   onEditCard,
   onRemoveSkill,
   onRestoreSkill,
-  onToggleInterest,
   onFindRoles,
-}: HighlightsProps) {
+}: SkillsExperienceProps) {
   const [editing, setEditing] = useState<string | undefined>(undefined);
   const gate = findRolesGate(profile);
-  const interests = interestPills(profile);
   // Skills are accepted unless removed: no confirm step (technical-plan.md D53).
   const skills = activeSkills(profile);
   const removed = profile.skills.excluded;
 
   return (
     <section>
-      <h2 className="cc-h2">Your highlights</h2>
+      <h1 className="cc-h2">Your skills and experience</h1>
       <p className="cc-sub">
-        Every suggested field and role is tied to at least one highlight. Skills sum up what you
-        know across them and shape your searches.
+        Edit or remove anything that&apos;s off. The better this matches you, the more relevant your
+        climate roles will be.
       </p>
 
       {skills.length + removed.length > 0 ? (
         <div className="cc-block">
-          <h3 className="cc-h3">Skills</h3>
+          <h2 className="cc-h3">Skills</h2>
           <p className="cc-note">Inferred from your resume.</p>
-          <div className="cc-chips" style={{ marginTop: 8 }}>
+          <div className="cc-chips">
             {skills.map((skill) => (
               <span key={skill} className="cc-skill">
                 <span>{skill}</span>
@@ -93,13 +92,15 @@ export default function Highlights({
       ) : null}
 
       <div className="cc-block">
-        <h3 className="cc-h3">Highlights</h3>
+        <h2 className="cc-h3">Experience</h2>
+        <p className="cc-note">In your own words, from your resume.</p>
         <div className="cc-grid">
           {profile.cards.map((card) =>
             editing === card.id ? (
               <CardEditor
                 key={card.id}
                 card={card}
+                skills={activeCardSkills(profile, card)}
                 onCancel={() => setEditing(undefined)}
                 onSave={(next) => {
                   onEditCard(next);
@@ -109,35 +110,28 @@ export default function Highlights({
             ) : (
               <article key={card.id} className="cc-card" data-excluded={card.excluded}>
                 <div className="cc-card-head">
-                  <span className="cc-card-title">{card.title}</span>
+                  <h3 className="cc-card-title">{card.title}</h3>
+                  {card.excluded ? <span className="cc-card-flag">Left out</span> : null}
                 </div>
-                {card.results ? (
-                  <p className="cc-card-result" title={card.results}>
-                    {card.results}
-                  </p>
+                <HighlightList lines={card.highlights.slice(0, HIGHLIGHTS_SHOWN)} />
+                {card.highlights.length > HIGHLIGHTS_SHOWN ? (
+                  <details className="cc-details">
+                    <summary>Show {card.highlights.length - HIGHLIGHTS_SHOWN} more</summary>
+                    <HighlightList lines={card.highlights.slice(HIGHLIGHTS_SHOWN)} />
+                  </details>
                 ) : null}
                 <div className="cc-chips">
-                  {card.skills.map((skill) => (
+                  {activeCardSkills(profile, card).map((skill) => (
                     <span key={skill} className="cc-chip">
                       {skill}
                     </span>
                   ))}
                 </div>
-                <details className="cc-details">
-                  <summary>Details</summary>
-                  <dl className="cc-dl">
-                    <dt>Situation</dt>
-                    <dd>{card.situation}</dd>
-                    <dt>Action</dt>
-                    <dd>{card.actions}</dd>
-                    <dt>Result</dt>
-                    <dd>{card.results}</dd>
-                  </dl>
-                </details>
                 <div className="cc-card-footer">
                   <button
                     type="button"
                     className="cc-btn-outline"
+                    aria-label={`Edit ${card.title}`}
                     onClick={() => setEditing(card.id)}
                   >
                     Edit
@@ -145,10 +139,10 @@ export default function Highlights({
                   <button
                     type="button"
                     className="cc-btn-outline"
-                    aria-pressed={card.excluded}
+                    aria-label={`${card.excluded ? "Include" : "Leave out"} ${card.title}`}
                     onClick={() => onExclude(card.id, !card.excluded)}
                   >
-                    {card.excluded ? "Excluded — include" : "Exclude"}
+                    {card.excluded ? "Include" : "Leave out"}
                   </button>
                 </div>
               </article>
@@ -157,25 +151,7 @@ export default function Highlights({
         </div>
       </div>
 
-      <div className="cc-block">
-        <h3 className="cc-h3">{QUESTION_LABELS.climateInterests}</h3>
-        <p className="cc-question-text">{INTEREST_NOTE}</p>
-        <div className="cc-chips" role="group" aria-label={QUESTION_LABELS.climateInterests}>
-          {interests.map((pill) => (
-            <button
-              key={pill.value}
-              type="button"
-              className="cc-pill"
-              aria-pressed={pill.pressed}
-              onClick={() => onToggleInterest(pill.value)}
-            >
-              {pill.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="cc-cta-row" style={{ marginTop: 26 }}>
+      <div className="cc-roles-footer">
         <button type="button" className="cc-btn" disabled={!gate.enabled} onClick={onFindRoles}>
           {FIND_ROLES_PILL.label}
         </button>
@@ -187,40 +163,42 @@ export default function Highlights({
 
 interface CardEditorProps {
   card: Card;
+  /** The card's skills in use: removed ones stay out of the box, so saving never brings them back. */
+  skills: string[];
   onSave: (card: Card) => void;
   onCancel: () => void;
 }
 
-function CardEditor({ card, onSave, onCancel }: CardEditorProps) {
+function CardEditor({ card, skills, onSave, onCancel }: CardEditorProps) {
   const [draft, setDraft] = useState({
     title: card.title,
-    situation: card.situation,
-    actions: card.actions,
-    results: card.results,
-    skills: card.skills.join(", "),
+    highlights: highlightsToText(card.highlights),
+    skills: skills.join(", "),
   });
 
   const set = (key: keyof typeof draft) => (value: string) =>
     setDraft((current) => ({ ...current, [key]: value }));
 
   return (
-    <article className="cc-card">
-      <Labelled label="Title" value={draft.title} onChange={set("title")} />
-      <Labelled label="Situation" value={draft.situation} onChange={set("situation")} multiline />
-      <Labelled label="Action" value={draft.actions} onChange={set("actions")} multiline />
-      <Labelled label="Result" value={draft.results} onChange={set("results")} multiline />
+    <article className="cc-card" aria-label={`Editing ${card.title}`}>
+      <Labelled label="Title" value={draft.title} onChange={set("title")} autoFocus />
+      <Labelled
+        label="What you did, one per line"
+        value={draft.highlights}
+        onChange={set("highlights")}
+        multiline
+      />
       <Labelled label="Skills (comma separated)" value={draft.skills} onChange={set("skills")} />
       <div className="cc-card-footer">
         <button
           type="button"
-          className="cc-btn-outline"
+          className="cc-btn-outline cc-btn-outline-main"
+          disabled={draft.title.trim() === ""}
           onClick={() =>
             onSave({
               ...card,
               title: draft.title.trim(),
-              situation: draft.situation.trim(),
-              actions: draft.actions.trim(),
-              results: draft.results.trim(),
+              highlights: highlightsFromText(draft.highlights),
               skills: draft.skills
                 .split(",")
                 .map((skill) => skill.trim())
@@ -243,11 +221,14 @@ function Labelled({
   value,
   onChange,
   multiline = false,
+  autoFocus = false,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   multiline?: boolean;
+  /** Editing starts here: the button that opened the editor is gone. */
+  autoFocus?: boolean;
 }) {
   return (
     <label className="cc-edit-label">
@@ -255,13 +236,15 @@ function Labelled({
       {multiline ? (
         <textarea
           className="cc-field-input"
-          rows={3}
+          rows={8}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />
       ) : (
         <input
           className="cc-field-input"
+          // The editor replaces the card the person was on, so focus starts here.
+          autoFocus={autoFocus}
           value={value}
           onChange={(event) => onChange(event.target.value)}
         />

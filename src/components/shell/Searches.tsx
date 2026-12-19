@@ -38,7 +38,7 @@ export default function Searches({
     <section className="cc-searches-screen">
       <div className="cc-screen-head">
         <div>
-          <h2 className="cc-h2">Your LinkedIn searches</h2>
+          <h1 className="cc-h2">Your LinkedIn searches</h1>
           <p className="cc-sub">
             One search for each role you ticked. Open it on LinkedIn, then set your location and
             remote filters there.

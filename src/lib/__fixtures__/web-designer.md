@@ -2,10 +2,6 @@
 
 ## Preferences
 
-- **Location:** Chicago, IL
-- **Work mode:** remote only
-- **Seniority:** senior individual contributor, not interested in managing
-- **Retraining appetite:** medium; would learn a domain but not switch to engineering (inferred)
 - **Climate interests:** building electrification, public transit, climate policy
 - **Accessibility:** WCAG work is a plus, not a requirement
 
@@ -13,25 +9,26 @@
 
 ### C1: Redesign of a utility's customer portal
 - **Years:** 2021–2024
-- **Situation:** Agency engagement for a regional electric utility whose bill-pay and outage pages had a 40% mobile bounce rate.
-- **Actions:** Ran stakeholder interviews and usability tests, built a design system in Figma, designed responsive flows for billing, outage maps and rebate enrollment, handed off to an in-house React team.
-- **Results:** Mobile bounce fell to 18%; rebate enrollment completions doubled in the first quarter after launch.
+- **Highlights:**
+  - I ran fourteen stakeholder interviews and five rounds of moderated usability tests, built a Figma design system the utility still runs on
+  - designed responsive flows for billing, the outage map and rebate enrollment
+  - Mobile bounce fell to 18%. Rebate enrollment completions doubled in the first quarter after launch.
 - **Skills:** UX research, design systems, responsive design, Figma, developer handoff
 - **Excluded:** no
 
 ### C2: Design lead for a transit agency trip-planning app
 - **Years:** 2018–2021
-- **Situation:** Two-year contract inside a city transit agency's digital team.
-- **Actions:** Owned the design of a trip-planning and real-time arrivals app, ran accessibility audits, coordinated with GTFS data engineers, shipped monthly.
-- **Results:** App rating went from 2.9 to 4.4; the agency's WCAG AA audit passed with zero critical findings.
+- **Highlights:**
+  - Owned design for the agency's trip-planning and real-time arrivals app.
+  - Ran accessibility audits every sprint and shipped monthly.
+  - The app store rating went from 2.9 to 4.4 over the engagement, and the agency's WCAG AA audit closed with zero critical findings.
 - **Skills:** product design, accessibility, data-heavy UI, cross-functional collaboration
 - **Excluded:** no
 
 ### C3: Marketing site templates for a SaaS company
 - **Years:**
-- **Situation:** Early-career role producing landing pages for a marketing team.
-- **Actions:** Built page templates in Webflow and ran A/B tests on hero layouts.
-- **Results:** Small conversion gains; mostly template maintenance.
+- **Highlights:**
+  - Built landing page templates in Webflow for the demand-gen team and ran A/B tests on hero layouts and CTA placement.
 - **Skills:** Webflow, landing page design, A/B testing
 - **Excluded:** no
 

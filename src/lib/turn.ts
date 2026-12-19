@@ -8,10 +8,7 @@
  * `profile.md`. It holds no state and logs nothing.
  *
  * Steps:
- * - `cards`    pasted text → cards, then preferences inferred from them, then
- *              the first elicitation question.
- * - `elicit`   one answer (a pill click needs no model call) → the next
- *              question, or the done summary with a "go" pill.
+ * - `cards`    pasted text → cards. One model call.
  * - `discover` ranked fields and roles from the cards and the model's own
  *              knowledge: no reference catalogue, no web (D44, D61).
  * - `explore`  `Explore F3: …` → the drill-down on that field. A message
@@ -36,15 +33,6 @@
 import { cardsSummary, extractCards } from "./cards";
 import { FIND_ROLES_PILL } from "./screens";
 import { discoverFields, type DiscoverResult } from "./discover";
-import {
-  applyPillAnswer,
-  type ElicitDecision,
-  inferPreferences,
-  interpretAnswer,
-  nextMissingPreference,
-  nextQuestion,
-  pillsFor,
-} from "./elicit";
 import { exploreField } from "./explore";
 import type { Llm, StructuredRequest, StreamTextRequest } from "./llm";
 import { activeCards, type Field, isDropped, type MoveType, parseProfile, type Profile, type Query, serializeProfile } from "./profile";
@@ -59,8 +47,6 @@ import { exploreChatText } from "./workspace";
 export interface TurnDeps {
   llm: () => Llm;
   extractCards: typeof extractCards;
-  inferPreferences: typeof inferPreferences;
-  interpretAnswer: typeof interpretAnswer;
   discoverFields: typeof discoverFields;
   exploreField: typeof exploreField;
   generateQueries: typeof generateQueries;
@@ -73,8 +59,6 @@ export async function defaultDeps(): Promise<TurnDeps> {
   return {
     llm,
     extractCards,
-    inferPreferences,
-    interpretAnswer,
     discoverFields,
     exploreField,
     generateQueries,
@@ -98,9 +82,9 @@ export class TurnInputError extends Error {
 }
 
 /**
- * Offered when elicitation is complete; the browser routes "go" to `discover`.
- * The label is the Highlights button's ("Find climate roles"), owned by the
- * browser-safe `screens.ts` so client and server share one source.
+ * Offered once there are cards; the browser routes "go" to `discover`. The
+ * label ("Find climate roles") is owned by the browser-safe `screens.ts`, so
+ * client and server share one source.
  */
 export const GO_PILL: AnswerPill = FIND_ROLES_PILL;
 
@@ -205,14 +189,6 @@ export function reviseMessage(result: ReviseQueriesResult): string {
   return parts.join("\n\n");
 }
 
-function decisionText(decision: ElicitDecision): string {
-  return decision.kind === "ask" ? decision.question : decision.summary;
-}
-
-function decisionPills(decision: ElicitDecision): AnswerPill[] {
-  return decision.kind === "ask" ? decision.pills : [GO_PILL];
-}
-
 function warningsNote(warnings: readonly string[]): string[] {
   if (warnings.length === 0) return [];
   const shown = warnings.slice(0, 3).join("; ");
@@ -278,38 +254,10 @@ export async function runTurn(
   switch (request.step) {
     case "cards": {
       const text = messageContent(request);
-      onProgress("Reading what you pasted…");
+      onProgress("Reading your resume…");
       const extracted = await d.extractCards(d.llm(), { sessionId, text, profile });
-      if (activeCards(extracted.profile).length === 0) {
-        return respond(extracted.profile, [cardsSummary(extracted.profile), ...note]);
-      }
-      onProgress("Checking what your experience already says about your preferences…");
-      const inferred = await d.inferPreferences(d.llm(), { sessionId, profile: extracted.profile });
-      const decision = nextQuestion(inferred.profile);
-      return respond(inferred.profile, [cardsSummary(inferred.profile), decisionText(decision), ...note], decisionPills(decision));
-    }
-
-    case "elicit": {
-      const answer = messageContent(request);
-      const key = nextMissingPreference(profile);
-      if (key === undefined) {
-        const done = nextQuestion(profile);
-        return respond(profile, [decisionText(done), ...note], decisionPills(done));
-      }
-      const pill = pillsFor(key).find((p) => p.value === answer.trim());
-      let next: Profile;
-      let answered = true;
-      if (pill !== undefined) {
-        next = applyPillAnswer(profile, key, pill);
-      } else {
-        onProgress("Noting that…");
-        const result = await d.interpretAnswer(d.llm(), { sessionId, profile, key, answer });
-        next = result.profile;
-        answered = result.answered;
-      }
-      const decision = nextQuestion(next);
-      const prefix = answered ? [] : ["I did not catch an answer to that one, so here it is again."];
-      return respond(next, [...prefix, decisionText(decision), ...note], decisionPills(decision));
+      const pills = activeCards(extracted.profile).length === 0 ? [] : [GO_PILL];
+      return respond(extracted.profile, [cardsSummary(extracted.profile), ...note], pills);
     }
 
     case "discover": {
@@ -383,7 +331,7 @@ export function turnErrorMessage(error: unknown): string {
     case "LlmTruncatedError":
       return "The answer was cut off before it finished. Try again.";
     case "LlmTimeoutError":
-      return "That took more than three minutes, so I stopped it. Try again; if it keeps happening, exclude a highlight or two.";
+      return "That took more than three minutes, so I stopped it. Try again; if it keeps happening, exclude an experience or two.";
     case "LlmCancelledError":
       return "That request was stopped before it finished. Try again.";
     case "LlmPauseLimitError":

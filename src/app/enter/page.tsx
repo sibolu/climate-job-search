@@ -17,18 +17,19 @@ export const metadata: Metadata = {
 export default function EnterPage() {
   const testVersion = testVersionLabel(process.env.APP_ENV);
   return (
-    <main>
+    <main className="cc-gate">
       {testVersion !== null ? (
         <p>
           <span className="cc-badge cc-badge-test">{testVersion}</span>
         </p>
       ) : null}
-      <h1>Climate Career Exploration Tool</h1>
+      <h1 className="cc-h1">Climate Career Exploration Tool</h1>
       <p>This alpha is open to invited fellows. Enter your access code.</p>
       <form method="post" action="/api/enter">
-        <label htmlFor="code">Access code</label>
+        <label className="cc-field-label" htmlFor="code">Access code</label>
         <input
           id="code"
+          className="cc-field-input"
           name="code"
           type="text"
           placeholder="XXXX-XXXX-XXXX-XXXX"
@@ -39,7 +40,7 @@ export default function EnterPage() {
           autoFocus
           required
         />
-        <button type="submit">Enter</button>
+        <button type="submit" className="cc-btn">Enter</button>
       </form>
     </main>
   );

@@ -93,10 +93,7 @@ export default function ProfileDrawer({
         <Section section={summary.preferences}>
           {(pref) => (
             <li key={pref.label}>
-              <span className="cc-drawer-label">{pref.label}:</span> {pref.value}{" "}
-              {pref.source === "inferred" ? (
-                <span className="cc-drawer-note">({pref.sourceText.toLowerCase()})</span>
-              ) : null}
+              <span className="cc-drawer-label">{pref.label}:</span> {pref.value}
             </li>
           )}
         </Section>
@@ -110,7 +107,7 @@ export default function ProfileDrawer({
           )}
         </Section>
 
-        <Section section={summary.highlights}>
+        <Section section={summary.experience}>
           {(card) => (
             <li key={card.title}>
               {card.excluded ? <s>{card.title}</s> : card.title}

@@ -53,37 +53,40 @@ One centred column. The visual spec is still the Claude Design handoff in
 `docs/design_handoff_climate_career_exploration/` (D37): colours, type,
 spacing and interaction states come from its README. Its layout (assistant
 rail, field board, feedback screen) was replaced after the first browser
-run (D49, D50, D51). Desktop Chrome, ~1280px+, light-only.
+run (D49, D50, D51). Works from phone width up, light-only. What each page
+is for is in [user-experience.md](user-experience.md).
 
-- **Header:** a four-item nav (Resume, Highlights, Roles, Searches; no
+- **Header:** a four-item nav (Resume, Skills & experience, Roles, Searches; no
   numbers, steps not yet reached disabled, every reached step a link back)
   and "Your profile", which opens the drawer. No product mark, no rail, no
   tabs, no composer (D42, D49, D55).
-- **Resume:** before a paste, paste a resume or bio, optional notes, Start;
-  the two are kept in the profile (D56), then `cards` runs. After, the
-  stored text read-only and the app's only "Start over", behind a dialog
-  that offers the profile download first (D55).
-- **Highlights:** "Skills" first: one row of tiles, accepted unless
-  removed, each with a single remove control; removed skills stay visible,
-  struck, with a control to add them back (D53). Then the experience cards,
-  collapsed to title, one-line result and skills (years stay in
-  `profile.md`, not on screen: D57), with Situation /
-  Action / Result behind "Details" and Edit / Exclude per card. Then one
-  optional question, "Which area of climate work interests you most?",
-  answered by toggling any of six area pills with no model call; the picks
-  rank roles, never filter them (D54). Then one button, "Find climate
-  roles", which runs `discover` and never starts on its own (D38); it needs
-  only one included highlight, and while it is disabled its note says so.
+- **Resume:** before a paste, a box for a resume or bio, one optional
+  question ("Which areas of climate work interest you?", six area pills
+  toggled with no model call; picks rank roles, never filter them: D54), and
+  two buttons side by side. "Find climate roles" is the main one: it runs
+  `cards` and then `discover` as one wait. "Review my skills first" runs
+  `cards` and stops at Skills & experience. The paste is kept in the profile
+  first (D56). After, the stored text read-only, the same question and
+  buttons, and the app's only "Start over", behind a dialog that offers the
+  profile download first (D55).
+- **Skills & experience:** an optional stop. "Skills" first: one row of
+  tiles, accepted unless removed, each with a single remove control; removed
+  skills stay visible, struck, with a control to add them back (D53). Then
+  one card per experience: title, the person's own resume lines (three, then
+  "Show N more"), its skills, and Edit / Leave out. Then "Find climate
+  roles", which needs at least one experience included, and says so when
+  there is none.
 - **Pending:** the status line, elapsed time and the live log in the main
   column while a turn runs. Real phases, no estimates.
 - **Roles:** one group per discovered field, in rank order. The field is a
   heading, not a choice: name; one row with the fit label, the move type
-  and a "Based on" disclosure listing each cited highlight's title with
+  and a "Based on" disclosure listing each cited experience's title with
   its evidence line; the two-sentence summary; the uncertainty (D57). The
   sector line and the per-field question are not shown. Under it, one
   row per role: checkbox, title, the one-line why with card ids rendered as
   card titles, example companies and source links. No field marks, no rank
-  numbers (D50). One sticky button, "Write LinkedIn searches" ("… for N
+  numbers (D50). Under the heading, a link back to Skills & experience, which
+  most people skipped. One sticky button, "Write LinkedIn searches" ("… for N
   roles" once any is ticked, with "Tick at least one role first." beside
   it at zero), runs `queries` for every ticked role (D47).
 - **Searches:** one card per ticked role: role title, field name, the
@@ -95,14 +98,14 @@ run (D49, D50, D51). Desktop Chrome, ~1280px+, light-only.
 - **Errors and parser warnings** render as a banner at the top of the main
   column. The assistant message a turn returns is not shown.
 - **Profile drawer:** a read-only summary in plain language (preferences,
-  skills and highlight titles with removed or excluded ones struck through, selected
+  skills and experience titles with removed or excluded ones struck through, selected
   roles, searches). Behind an "Export" disclosure: download `profile.md`,
   download the session JSON, import, and the raw file (D49).
 
 Policy lives in pure, unit-tested modules, and the components in
 `src/components/shell/` only render: `screens.ts` decides which screen
-shows, nav gating, the Start text and the Resume page's view, the
-interest question's label, note and pressed pills, the "Find climate
+shows, nav gating, the Resume page's view and what stops a paste being
+read, the interest question's label, note and pressed pills, the "Find climate
 roles" gate, log lines, role groups, `citationsToTitles`, the write-searches
 label and the search cards;
 `profile-summary.ts` decides what the drawer shows; `workspace.ts` holds
@@ -131,7 +134,7 @@ src/
     reference-schema.ts # data/*.yaml shapes + blocked-source rules (0.4)
     reference.ts    # typed reads from the Supabase reference tables (0.4)
     cards.ts        # pasted text → experience cards (1.1)
-    elicit.ts       # preference elicitation policy and answer pills (1.2)
+    climate-areas.ts # the six climate areas and the toggle (D54; 2026-12-17-default-3)
     discover.ts     # fields/roles discovery, no web tools, memory-only in the app (1.4; D44, D61)
     explore.ts      # field drill-down, example posts, LinkedIn guidance; no UI path (2.2; D39)
     queries.ts      # one LinkedIn query per selected role, and revision from feedback (2.3/2b.8; D47)
@@ -142,7 +145,7 @@ src/
     turn-stream.ts  # NDJSON wire codec + sendTurn (2.1)
     turn.ts         # server dispatcher: TurnRequest → TurnResponse; passes the cookie's code key on (2.5; D31; 2e.5)
   components/shell/ # AppShell, Header, ProfileDrawer, ResumeScreen, StartOverDialog,
-                    # Highlights, Pending, RoleBoard, RoleGroup, Searches, QueryCard
+                    # ClimateInterests, SkillsExperience, Pending, RoleBoard, RoleGroup, Searches, QueryCard
                     # (2b.4/2b.11/2b.12/2b.17); save-file.ts, the browser download
                     # helper the drawer and the Start over dialog share (2b.17; D55)
   app/
@@ -229,8 +232,9 @@ A new decision puts its rule in one of those places in the same commit
   backtracks is a denial-of-service hole. No nested quantifier that can
   match the same text two ways; `profile.test.ts` parses a hostile
   document in under 500 ms.
-- **One turn is in flight at a time** (D34). A reply commits only while
-  its turn is still the current one; "Start over" and import abort the
+- **One run is in flight at a time** (D34): one turn, or the Resume page's
+  two back to back. A reply commits only while its run is still the current
+  one; "Start over" and import abort the
   turn first; local profile edits are refused while a turn is running,
   because a turn returns the whole `profile.md`.
 - **The latest discovery run is the person's list** (D58). A field or
@@ -752,3 +756,36 @@ version", the dev code entered, a production code was refused, and one
 not production's. The dev Supabase project (`eblogjltdvztzpbhikme`) has
 all four migrations and passed `check-rls` 35/35; the organisation is on
 Supabase Pro, so it is not paused when idle.
+
+### Phase 2k (2026-12-17)
+
+Live runs on the fictional fixture resumes, charged to the local access code.
+`try:cards` passed on all three: 10 cards and 38 resume lines in all, every
+one found word for word in the paste and none dropped.
+
+| Input | Step | Result | Cost | Time |
+|---|---|---|---|---|
+| Data scientist | `try:cards` | 3 cards, 12 lines | $0.041 | 16.0s |
+| Videographer | `try:cards` | 3 cards, 12 lines | $0.051 | 15.4s |
+| Web designer | `try:cards` | 4 cards, 14 lines | $0.050 | 14.6s |
+| Videographer, two areas picked | `try:discover` | 6 fields, 10 roles, all checks pass | $0.253 | 54.9s |
+| Data scientist, no area picked | `try:discover` | 5 fields, 8 roles, all checks pass | $0.195 | 40.0s |
+
+So "Find climate roles" from a paste is a wait of about a minute. A paste now
+makes one model call where it made two.
+
+Browser run, at the user's request (Playwright, isolated, local stack, the
+fictional web-designer resume, 1280px and 390px wide): gate, Resume, the
+empty-paste message, area pills, one "Find climate roles" run from paste to
+Roles in about a minute, Skills & experience (edit, leave out, remove a
+skill), one search written, the Resume page after reading. No sideways
+scroll at 390px; focus moves to each new screen; one `h1` per screen. Fixed
+from what it showed: card titles are now "Job title at Organisation" (the
+longer form read badly inside the Roles screen's sentences), the tick's
+spacing, a heading-to-note gap, the editor's Save and Cancel sizes and
+where focus lands, and "Review my skills" without "first" once the resume
+is read.
+
+`pnpm db:start` failed at first: the linked hosted project pins
+`postgrest:v17.1`, which the public registry does not have. The stack ran
+with `v14.18` written to the gitignored `supabase/.temp/rest-version`.

@@ -43,7 +43,7 @@ export default function StartOverDialog({
         Start over?
       </h2>
       <p className="cc-dialog-body">
-        This clears your resume, highlights, answers, roles and searches from this browser.
+        This clears your resume, skills, experience, roles and searches from this browser.
         Download your profile first if you want to pick up where you left off.
       </p>
       <div className="cc-dialog-actions">

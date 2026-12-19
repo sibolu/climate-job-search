@@ -390,6 +390,7 @@ Taken by default; say so to change one.
     Whether these two should nonetheless be asked early for *some* fields is
     an open product decision, parked in `docs/backlog.md` §2. (Seniority
     is no longer asked either: D48.)
+    (Changed by 2026-12-17-default-3: nothing is inferred.)
 
 37. **Exploration-first UI from the design handoff (2026-09-20).** The
     field board is the product spine; chat is demoted to a right rail; there
@@ -421,6 +422,7 @@ Taken by default; say so to change one.
     the server streams. (Two questions now, inline on Highlights, and the
     button reads "Find climate roles": D48, D49. Superseded by D54: one
     optional question, and the button no longer waits for an answer.)
+    (Changed by 2026-12-17-default-1: roles can be found straight from the Resume page.)
 
 39. **The expanded field card renders from discovery data; explore leaves
     the beta path.** `discover.ts` gains, per field: `fitLevel`
@@ -780,6 +782,7 @@ Taken by default; say so to change one.
       (`QuestionContext`, `QuestionView.answer`, `answerRows`,
       `INFO_TIPS.answer` are deleted from `screens.ts`; `interestPills`
       renders the six pills with their pressed state).
+    (Changed by 2026-12-17-default-1: the question is on the Resume page.)
 
 55. **A four-item nav and a Resume page that holds "Start over"
     (2026-11-20).** From the 2026-11-19 browser walkthrough.
@@ -829,6 +832,7 @@ Taken by default; say so to change one.
     - It stays in `localStorage` with the rest of the profile and travels in
       each turn's request body; the server remains stateless and logs no
       bodies.
+    (Changed by 2026-12-17-default-1: no notes are asked for or kept.)
 
 57. **Highlights, Roles and Searches say each thing once (2026-11-20).**
     From the 2026-11-19 walkthrough, and the user's answer that the field
@@ -1507,6 +1511,89 @@ testers without a Vercel account could reach it.
   removed rather than diagnosed.
 - **Rejected:** keeping the exception (it opens dev to anyone with a dev
   code, which nobody needs yet).
+
+#### 2026-12-17-default-1 — Straight to climate roles; reviewing skills is optional
+
+- **Decided:** the Resume page holds the paste box and the six climate
+  areas, and two buttons side by side: "Find climate roles" (primary: reads
+  the resume, then finds roles, as one wait) and "Review my skills first"
+  (reads the resume and stops at Skills & experience). The notes box is
+  gone. "Highlights" is renamed "Skills & experience", and the Roles screen
+  links back to it.
+- **Why:** first testers hardly edited anything on the second page; one
+  suggested picking the area up front; the notes box promised more than it
+  did.
+- **How:** two turns sent back to back by the browser (`run` in
+  `AppShell.tsx`), not one longer server turn: each keeps its own deadline
+  and budget check, and a failure in the second keeps what the first read.
+- **Replaces:** D38's "the person excludes highlights first" (discovery
+  still starts only on a press); D54's placement of the question; D39 and
+  D56 on the notes box.
+- **Rejected:** one server turn doing both (one 3-minute deadline for two
+  calls, and all lost if the second fails).
+
+#### 2026-12-17-default-2 — A card holds the person's own resume lines
+
+- **Decided:** a card is a title, `Highlights` copied from the resume, and
+  inferred `Skills`. Situation / Action / Result is gone.
+- **Why:** testers disliked seeing words they had chosen carefully
+  paraphrased. It also closes a gap the product review named (B1): the model
+  filled in situations the resume never stated, and later steps cited them
+  as evidence.
+- **How:** the model returns the lines and `verbatimSlice` finds each in the
+  pasted text and keeps the text's own version. Only bullet marks, line
+  breaks, case and quote or dash style may differ. A reworded line is
+  dropped and counted, and `pnpm try:cards` fails on one. A line with an
+  email address or phone number is dropped.
+- **Rejected:** hiding STAR but still feeding it to discovery (a paraphrase
+  nobody can see or correct); asking for line numbers instead of text (a
+  pasted PDF breaks one bullet over several lines, and a paragraph bio is
+  one line).
+
+#### 2026-12-17-default-3 — Nothing about what the person wants is guessed
+
+- **Decided:** location, work mode, seniority and retraining appetite are
+  not asked, inferred or stored. The `elicit` step, its prompts and
+  `inferPreferences` are deleted, with the stated / inferred marker. The
+  picked climate areas are the only preference. `elicit.ts` is now
+  `climate-areas.ts`.
+- **Why:** they reached discovery as constraints the person never saw.
+  Location and remote are LinkedIn filters. It also removes one model call
+  from every paste.
+- **Kept:** the `llm_usage` CHECK still allows `elicit`, because old rows
+  hold it and a wider CHECK harms nothing. Each field's "needs retraining"
+  label stays: it describes the move, not the person.
+- **Replaces:** the rest of D36's and D54's inference; answers the backlog's
+  question about whether that call earned its cost.
+
+#### 2026-12-17-default-4 — No backward compatibility during the limited alpha
+
+- **Decided:** a format change may drop what browsers hold, until the user
+  says otherwise. `SESSION_VERSION` is bumped, an older session starts
+  fresh, and an older export is refused with a plain sentence.
+- **Why:** testers know they will start over, and half-reading an old
+  profile is worse than a clean start.
+
+#### 2026-12-17-default-5 — Role-finding reads the page, not the whole resume
+
+- **Decided:** discovery reads the cards and skills as they stand on Skills
+  & experience, edits included, and never `## Inputs`. `activeCardSkills`
+  makes this true for skills: a removed skill used to stay on the card it
+  came from and still reach discovery.
+- **Why:** it is what the page tells people, and it respects their edits.
+- **Revisit** with more users: the full resume may hold useful detail the
+  cards leave out.
+
+#### 2026-12-17-default-6 — A written expected action per page, and an accessibility floor
+
+- **Decided:** `docs/user-experience.md` records, per page, the action we
+  want, why it is worth it to the person, and what testers liked as well as
+  what they did not. Standard web and mobile behaviour is a default
+  (design-language.md 15); a departure is flagged to the user first.
+- **Why:** it makes the user think each step through and keeps every
+  contributor aligned. Feedback leans negative, so what works has to be
+  written down or it gets improved away.
+- **Replaces:** D37's desktop-only scope: screens now work at phone width.
 
 ### frontend
 

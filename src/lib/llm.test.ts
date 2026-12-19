@@ -59,7 +59,7 @@ function fakeMessage(turn: FakeTurn): Anthropic.Message {
     id: "msg_fake",
     type: "message",
     role: "assistant",
-    model: MODEL_BY_STEP.elicit,
+    model: MODEL_BY_STEP.queries,
     content: turn.text === undefined ? [] : [{ type: "text", text: turn.text, citations: null }],
     stop_reason: turn.stopReason,
     stop_sequence: null,
@@ -165,7 +165,7 @@ function createLlm(deps: Parameters<typeof createLlmUnkeyed>[0]) {
 }
 
 const REQUEST = {
-  step: "elicit",
+  step: "queries",
   sessionId: SESSION_ID,
   system: "You are a careers assistant.",
   messages: [{ role: "user", content: "hello" }],
@@ -245,7 +245,6 @@ describe("model and effort per step (technical-plan.md D44, D52, D62)", () => {
   const FABLE_PRICE = { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10 };
   const EXPECTED = {
     cards: { model: "claude-opus-5-5", effort: "medium", price: OPUS_PRICE },
-    elicit: { model: "claude-opus-5-5", effort: "medium", price: OPUS_PRICE },
     discover: { model: "claude-fable-5-2", effort: "medium", price: FABLE_PRICE },
     explore: { model: "claude-opus-5-5", effort: "high", price: OPUS_PRICE },
     queries: { model: "claude-opus-5-5", effort: "medium", price: OPUS_PRICE },
@@ -410,7 +409,7 @@ describe("streamText", () => {
     const row = sink.rows[0] as UsageRow;
     expect(Object.keys(row)).toEqual([...USAGE_ROW_KEYS]);
     expect(row.session_id).toBe(REQUEST.sessionId);
-    expect(row.step).toBe("elicit");
+    expect(row.step).toBe("queries");
     expect(row.model).toBe("claude-opus-5-5");
     expect(row.input_tokens).toBe(100);
     expect(row.output_tokens).toBe(50);
@@ -599,7 +598,7 @@ describe("streamText", () => {
 
     const call = llm.streamText(REQUEST);
     await expect(drain(call.textDeltas)).rejects.toThrow(LlmRefusalError);
-    await expect(call.final).rejects.toMatchObject({ category: "cyber", step: "elicit" });
+    await expect(call.final).rejects.toMatchObject({ category: "cyber", step: "queries" });
     expect(sink.rows).toHaveLength(1);
   });
 
@@ -957,9 +956,9 @@ describe("usageWritesSettled (technical-plan.md D64)", () => {
 describe("access-code budget (technical-plan.md D69)", () => {
   const schema = z.object({ greeting: z.string() });
   const KEY = "fedcba9876543210fedcba9876543210";
-  /** One elicit call at 1,000 input and 100 output tokens. */
+  /** One queries call at 1,000 input and 100 output tokens. */
   const USAGE = { input_tokens: 1_000, output_tokens: 100 };
-  const COST = costUsd(MODEL_BY_STEP.elicit, { input: 1_000, output: 100, cacheRead: 0, cacheWrite: 0 });
+  const COST = costUsd(MODEL_BY_STEP.queries, { input: 1_000, output: 100, cacheRead: 0, cacheWrite: 0 });
 
   /** A memory ledger that also counts reads and charges. */
   function countingLedger(initial: Record<string, BudgetState> = {}) {
@@ -1026,7 +1025,7 @@ describe("access-code budget (technical-plan.md D69)", () => {
       );
       expect(error).toBeInstanceOf(LlmBudgetError);
       expect((error as LlmBudgetError).reason).toBe("exhausted");
-      expect((error as LlmBudgetError).step).toBe("elicit");
+      expect((error as LlmBudgetError).step).toBe("queries");
       expect((error as Error).message).not.toContain(KEY);
       expect((error as Error).message).not.toMatch(/\d\.\d|\$/);
       expect(params).toHaveLength(0);
@@ -1116,7 +1115,7 @@ describe("access-code budget (technical-plan.md D69)", () => {
     setTimeout(() => controller.abort(), 5);
     await expect(call.final).rejects.toBeInstanceOf(LlmCancelledError);
     await usageWritesSettled(controller.signal);
-    const billed = costUsd(MODEL_BY_STEP.elicit, { input: 700, output: 0, cacheRead: 0, cacheWrite: 0 });
+    const billed = costUsd(MODEL_BY_STEP.queries, { input: 700, output: 0, cacheRead: 0, cacheWrite: 0 });
     expect(inner.snapshot(KEY)?.spentUsd).toBeCloseTo(1 + billed, 10);
   });
 
@@ -1151,7 +1150,7 @@ describe("access-code budget (technical-plan.md D69)", () => {
     expect(reads).toHaveLength(1);
     expect(charges).toHaveLength(1);
     expect(charges[0]).toBeCloseTo(
-      costUsd(MODEL_BY_STEP.elicit, { input: 250, output: 50, cacheRead: 0, cacheWrite: 0 }),
+      costUsd(MODEL_BY_STEP.queries, { input: 250, output: 50, cacheRead: 0, cacheWrite: 0 }),
       10,
     );
     expect(charges[0]).toBe(result.costUsd);

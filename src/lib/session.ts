@@ -29,11 +29,17 @@ export const MAX_FEEDBACK_REASON_CHARS = 5_000;
 // Schemas and types
 // ---------------------------------------------------------------------------
 
-/** Bump when `SessionState` changes shape; `importSession` migrates or refuses. */
-export const SESSION_VERSION = 1;
+/**
+ * Bump when `SessionState` or the `profile.md` format inside it changes
+ * shape. An older session is not migrated during the limited alpha
+ * (decisions.md 2026-12-17-default-4): `loadSession` starts fresh and
+ * `importSession` refuses the file. Version 2 is the profile with verbatim
+ * highlights and no notes or inferred preferences.
+ */
+export const SESSION_VERSION = 2;
 
 /** Which lib module handles the turn; also the `step` column in `llm_usage`. */
-export const StepNameSchema = z.enum(["cards", "elicit", "discover", "explore", "queries", "revise"]);
+export const StepNameSchema = z.enum(["cards", "discover", "explore", "queries", "revise"]);
 export type StepName = z.infer<typeof StepNameSchema>;
 
 /**
@@ -201,7 +207,7 @@ export function validateSession(raw: unknown): Result<SessionState> {
   if (version !== SESSION_VERSION) {
     return {
       ok: false,
-      error: `Unsupported session version ${String(version)} (expected ${SESSION_VERSION}).`,
+      error: "This file was saved by a different version of the app, so it can't be opened. Start again from your resume.",
     };
   }
   const sessionId = (raw as { sessionId?: unknown }).sessionId;

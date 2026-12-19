@@ -12,13 +12,16 @@
   --ink-2: #33443c;
   --ink-3: #43544c;
   --muted: #5c6b64;
-  --muted-2: #8a9790;
+  --muted-2: #5f6e67;
   --border: #dde2df;
   --border-soft: #e2e6e3;
   --border-soft-2: #e7ebe8;
   --border-soft-3: #eceeec;
   --border-strong: #cfd8d3;
+  /* Edges of things you can press or type in: 3:1 or more on white and on the panel. */
+  --control-border: #74847c;
   --green: #12603f;
+  --green-dark: #0c4a30;
   --green-tint: #e8f2ed;
   --green-border: #cfe3d8;
   --green-light: #4fbf8b;
@@ -34,7 +37,8 @@
   --on-dark-border-2: #4a5f55;
   --danger-border: #6b3a34;
   --danger-text: #f0b7ae;
-  --disabled: #c3cdc8;
+  --disabled: #dfe5e2;
+  --disabled-text: #66756e;
   --skeleton: #e7ebe8;
   --skeleton-2: #eef1ef;
 
@@ -83,6 +87,12 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* One focus ring for everything a keyboard can reach (design-language.md 15). */
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
 textarea,
 input {
   font: inherit;
@@ -105,6 +115,12 @@ input {
   border-radius: 50%;
   animation: spin 900ms linear infinite;
   flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cc-spinner {
+    animation-duration: 6s;
+  }
 }
 
 /* --- shell -------------------------------------------------------------- */
@@ -179,7 +195,8 @@ input {
 }
 
 .cc-step:disabled {
-  color: var(--disabled);
+  color: var(--disabled-text);
+  opacity: 0.75;
 }
 
 .cc-body {
@@ -191,6 +208,11 @@ input {
   margin: 0 auto;
   padding: 22px 24px 32px;
   min-width: 0;
+}
+
+/* Focus lands here when the screen changes; it is a place to read from, not a control. */
+.cc-main:focus {
+  outline: none;
 }
 
 .cc-header-actions {
@@ -246,9 +268,34 @@ input {
   padding: 10px 16px;
 }
 
-.cc-btn:disabled {
+.cc-btn:disabled,
+.cc-btn-secondary:disabled {
+  color: var(--disabled-text);
   background: var(--disabled);
   border-color: var(--disabled);
+}
+
+/* The one that commits, beside a plain outline button of the same size. */
+.cc-btn-outline.cc-btn-outline-main {
+  color: var(--green);
+  font-weight: 600;
+  border-color: var(--green);
+}
+
+/* A section's one-line note sits tight under its heading. */
+.cc-h3 + .cc-note {
+  margin: -4px 0 0;
+}
+
+/* Sits beside .cc-btn at the same size: clearly a button, clearly second. */
+.cc-btn-secondary {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--green);
+  background: var(--surface);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-btn);
+  padding: 10px 16px;
 }
 
 .cc-btn-outline {
@@ -256,7 +303,7 @@ input {
   font-weight: 500;
   color: var(--ink-2);
   background: var(--surface);
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-pill);
   padding: 6px 10px;
 }
@@ -265,14 +312,24 @@ input {
   font-size: 12.5px;
   color: var(--green);
   background: var(--surface);
-  border: 1px solid var(--green-border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-pill);
-  padding: 6px 10px;
+  padding: 7px 12px;
 }
 
+/* A pick shows by tick, weight and edge, not by a tint alone. */
 .cc-pill[aria-pressed="true"] {
   background: var(--green-tint);
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 1px var(--green);
   font-weight: 600;
+}
+
+.cc-pill[aria-pressed="true"]::before {
+  margin-right: 5px;
+  content: "✓";
+  /* The same tick, silent to screen readers, where the browser supports it: aria-pressed already says it. */
+  content: "✓" / "";
 }
 
 .cc-chip {
@@ -299,25 +356,55 @@ input {
 }
 
 .cc-textarea {
+  display: block;
   width: 100%;
-  border: 0;
-  outline: none;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-code);
+  padding: 10px 12px;
+  margin-top: 6px;
   resize: vertical;
-  background: transparent;
+  background: var(--surface);
   font-size: 14.5px;
   line-height: 1.6;
-  min-height: 176px;
+  min-height: 220px;
 }
 
-.cc-textarea-notes {
-  min-height: 62px;
+.cc-problem {
   font-size: 13.5px;
+  font-weight: 500;
+  color: var(--amber-text);
+  margin: 6px 0 0;
 }
 
-.cc-divider {
-  height: 1px;
-  background: var(--border-soft-3);
-  margin: 12px 0;
+.cc-interests {
+  border: 0;
+  margin: 20px 0 0;
+  padding: 0;
+  min-width: 0;
+}
+
+.cc-resume-card > .cc-interests:first-child {
+  margin-top: 0;
+}
+
+.cc-interests legend {
+  padding: 0;
+}
+
+.cc-interests .cc-note {
+  margin: 2px 0 0;
+}
+
+/* The primary button and its alternative, side by side (decisions.md 2026-12-17-default-1). */
+.cc-next-step {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.cc-after-card {
+  margin-top: 14px;
 }
 
 .cc-note {
@@ -345,12 +432,6 @@ input {
   font-size: 12px;
   color: var(--muted);
   margin-left: 4px;
-}
-
-.cc-resume-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
 }
 
 .cc-readonly {
@@ -406,13 +487,6 @@ input {
   margin: 0 0 8px;
 }
 
-.cc-question-text {
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--ink-2);
-  margin: 0;
-}
-
 .cc-skill {
   display: inline-flex;
   align-items: center;
@@ -420,14 +494,14 @@ input {
   font-size: 12px;
   color: var(--ink-2);
   background: var(--surface);
-  border: 1px dashed var(--border-strong);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-chip);
   padding: 2px 4px 2px 8px;
 }
 
 .cc-skill-btn {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: 0;
   border-radius: 4px;
@@ -437,27 +511,25 @@ input {
   line-height: 1;
 }
 
-.cc-skill-btn:hover {
-  background: var(--chip);
-  color: var(--ink);
-}
-
 /* A removed skill stays visible, muted and struck, with a + to add it back
    (technical-plan.md D53). */
 .cc-skill-removed {
   color: var(--muted);
-  border-style: dotted;
-  opacity: 0.75;
+  border-style: dashed;
+  background: transparent;
 }
 
-.cc-card-result {
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--ink-2);
+.cc-highlights {
   margin: 8px 0 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.cc-highlights li + li {
+  margin-top: 4px;
 }
 
 .cc-details {
@@ -486,7 +558,7 @@ input {
 
 .cc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 14px;
   margin-top: 18px;
   align-items: start;
@@ -501,8 +573,10 @@ input {
 }
 
 .cc-card[data-excluded="true"] {
-  opacity: 0.5;
-  border-color: var(--border-soft-2);
+  background: var(--panel-bg);
+  border-style: dashed;
+  border-color: var(--border-strong);
+  box-shadow: none;
 }
 
 .cc-card-head {
@@ -514,26 +588,20 @@ input {
 .cc-card-title {
   font-size: 14.5px;
   font-weight: 700;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
-.cc-dl {
-  display: grid;
-  grid-template-columns: 62px minmax(0, 1fr);
-  gap: 6px 10px;
-  margin: 10px 0 0;
-}
-
-.cc-dl dt {
-  font-size: 12.5px;
-  font-weight: 600;
+.cc-card[data-excluded="true"] :is(.cc-card-title, .cc-highlights) {
   color: var(--muted);
 }
 
-.cc-dl dd {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.55;
-  color: var(--ink-2);
+.cc-card-flag {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--amber-text);
 }
 
 .cc-chips {
@@ -553,7 +621,7 @@ input {
 
 .cc-field-input {
   width: 100%;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-code);
   padding: 7px 9px;
   font-size: 13.5px;
@@ -675,7 +743,7 @@ input {
 
 .cc-drawer-body {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
   gap: 14px 24px;
   margin-top: 14px;
   max-height: 55vh;
@@ -771,10 +839,6 @@ input {
   border-radius: var(--radius-btn);
   padding: 6px 12px;
   cursor: pointer;
-}
-
-.cc-drawer-btn:hover {
-  border-color: var(--green);
 }
 
 .cc-drawer-error {
@@ -1053,3 +1117,153 @@ input {
   text-decoration: none;
 }
 
+/* --- the access-code gate ------------------------------------------------- */
+
+.cc-gate {
+  max-width: 420px;
+  margin: 12vh auto 0;
+  padding: 0 20px;
+}
+
+.cc-gate form {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  margin-top: 18px;
+}
+
+/* --- hover, for pointers that can (design-language.md 15) ------------------ */
+
+/* Everything that can be pressed answers the pointer; nothing else does. */
+@media (hover: hover) {
+  .cc-btn:hover:not(:disabled) {
+    background: var(--green-dark);
+    border-color: var(--green-dark);
+  }
+
+  .cc-btn-secondary:hover:not(:disabled),
+  .cc-btn-outline:hover:not(:disabled),
+  .cc-pill:hover:not(:disabled),
+  .cc-drawer-btn:hover:not(:disabled) {
+    background: var(--green-tint);
+    border-color: var(--green);
+  }
+
+  .cc-step:hover:not(:disabled) {
+    color: var(--green);
+    background: var(--chip);
+  }
+
+  .cc-step[aria-current="step"]:hover {
+    background: var(--green-tint);
+  }
+
+  .cc-skill-btn:hover {
+    color: var(--ink);
+    background: var(--chip);
+  }
+
+  .cc-linkish:hover,
+  summary:hover,
+  .cc-role-sources a:hover {
+    color: var(--green-dark);
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+  }
+
+  .cc-role-label:hover .cc-role-title {
+    text-decoration: underline;
+  }
+}
+
+/* --- touch: targets a thumb can hit --------------------------------------- */
+
+@media (pointer: coarse) {
+  .cc-btn,
+  .cc-btn-secondary,
+  .cc-btn-outline,
+  .cc-drawer-btn,
+  .cc-pill,
+  .cc-step {
+    min-height: 44px;
+  }
+
+  .cc-skill-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .cc-linkish,
+  summary {
+    padding: 8px 0;
+  }
+
+  .cc-role-label {
+    padding: 8px 0;
+  }
+
+  .cc-role-check {
+    width: 22px;
+    height: 22px;
+  }
+
+  /* Below 16px, iOS zooms the page when a field takes focus. */
+  textarea,
+  input {
+    font-size: 16px !important;
+  }
+}
+
+/* --- phones ---------------------------------------------------------------- */
+
+@media (max-width: 720px) {
+  .cc-page {
+    padding: 0;
+  }
+
+  .cc-shell {
+    border-width: 0 0 1px;
+    border-radius: 0;
+  }
+
+  .cc-header {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+
+  .cc-header-actions {
+    margin-left: auto;
+  }
+
+  .cc-nav {
+    order: 1;
+    width: 100%;
+    margin-left: 0;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  .cc-main {
+    padding: 18px 16px 28px;
+  }
+
+  .cc-resume {
+    margin-top: 8px;
+  }
+
+  .cc-h1 {
+    font-size: 25px;
+  }
+
+  .cc-next-step > * {
+    flex: 1 1 auto;
+  }
+
+  .cc-screen-head {
+    flex-wrap: wrap;
+  }
+
+  .cc-role-group {
+    padding: 16px 14px 6px;
+  }
+}

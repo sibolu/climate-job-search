@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CallMetrics, Llm } from "./llm";
-import { emptyProfile, parseProfile, type Profile, serializeProfile, setInputs, upsertCard, upsertField, upsertQuery } from "./profile";
+import { emptyProfile, parseProfile, type Profile, serializeProfile, setResumeInput, upsertCard, upsertField, upsertQuery } from "./profile";
 import type { TurnRequest } from "./session";
 import {
   discoverMessage,
@@ -28,14 +28,12 @@ function fixture(): Profile {
   return parseProfile(readFileSync(join(__dirname, "__fixtures__", "videographer.md"), "utf8")).profile;
 }
 
-/** Cards but no preferences: elicitation has to ask. */
+/** One card and nothing else. */
 function cardsOnly(): Profile {
   return upsertCard(emptyProfile(), {
     id: "C1",
     title: "Documentary series",
-    situation: "Studio hired by a nonprofit.",
-    actions: "Directed and edited eight episodes.",
-    results: "1.2M views.",
+    highlights: ["Directed and edited eight episodes.", "1.2M views."],
     skills: ["field production", "editing"],
     excluded: false,
     extra: {},
@@ -57,17 +55,7 @@ function fakeDeps(overrides: Partial<TurnDeps> = {}): TurnDeps & { calls: string
     extractCards: (_llm, { profile = emptyProfile() }) => {
       calls.push("extractCards");
       const next = cardsOnly();
-      return Promise.resolve({ profile: { ...profile, cards: next.cards }, cards: next.cards, noted: [], metrics: METRICS });
-    },
-    inferPreferences: (_llm, { profile }) => {
-      calls.push("inferPreferences");
-      return Promise.resolve({ profile, metrics: METRICS, updatedKeys: [], inferred: [] });
-    },
-    interpretAnswer: (_llm, { profile, key, answer }) => {
-      calls.push("interpretAnswer");
-      const pref = key === "climateInterests" ? { values: [answer], source: "stated" as const } : { value: answer, source: "stated" as const };
-      const next: Profile = { ...profile, preferences: { ...profile.preferences, [key]: pref } };
-      return Promise.resolve({ profile: next, metrics: METRICS, updatedKeys: [key], answered: true });
+      return Promise.resolve({ profile: { ...profile, cards: next.cards }, cards: next.cards, unmatchedHighlights: 0, metrics: METRICS });
     },
     discoverFields: ({ profile }) => {
       calls.push("discoverFields");
@@ -130,43 +118,30 @@ function fakeDeps(overrides: Partial<TurnDeps> = {}): TurnDeps & { calls: string
 const CTX: CallContext = { codeKey: "a".repeat(32) };
 
 describe("runTurn — cards", () => {
-  it("extracts, infers, then asks the first missing preference with pills", async () => {
+  it("extracts cards in one step, guesses no preferences, and offers the go pill", async () => {
     const deps = fakeDeps();
     const progress = vi.fn();
     const res = await runTurn(request("cards", emptyProfile(), "my resume text"), deps, progress, CTX);
-    expect(deps.calls).toEqual(["extractCards", "inferPreferences"]);
+    expect(deps.calls).toEqual(["extractCards"]);
     expect(res.message).toContain("C1: Documentary series");
-    expect(res.message).toMatch(/\?/);
-    expect(res.pills?.length).toBeGreaterThan(0);
+    expect(res.pills).toEqual([GO_PILL]);
+    expect(parseProfile(res.profileMd!).profile.preferences).toEqual(emptyProfile().preferences);
     expect(parseProfile(res.profileMd!).profile.cards).toHaveLength(1);
     expect(progress).toHaveBeenCalled();
+  });
+
+  it("offers no pill when no card came back", async () => {
+    const deps = fakeDeps({
+      extractCards: (_llm, { profile = emptyProfile() }) =>
+        Promise.resolve({ profile, cards: [], unmatchedHighlights: 2, metrics: METRICS }),
+    });
+    const res = await runTurn(request("cards", emptyProfile(), "my resume text"), deps, undefined, CTX);
+    expect(res.pills ?? []).toEqual([]);
   });
 
   it("refuses feedback input on a message step", async () => {
     const req: TurnRequest = { ...request("cards", emptyProfile()), input: { kind: "feedback", feedback: { queryId: "Q1", verdict: "bad", reason: "" } } };
     await expect(runTurn(req, fakeDeps(), undefined, CTX)).rejects.toBeInstanceOf(TurnInputError);
-  });
-});
-
-describe("runTurn — elicit", () => {
-  it("toggles an area pill without a model call, and sends anything else to the model", async () => {
-    const deps = fakeDeps();
-    const picked = await runTurn(request("elicit", cardsOnly(), "Energy"), deps, undefined, CTX);
-    expect(deps.calls).toEqual([]);
-    expect(parseProfile(picked.profileMd!).profile.preferences.climateInterests).toEqual({
-      values: ["Energy"],
-      source: "stated",
-    });
-    // "x" is not a pill: the model interprets it.
-    const typed = await runTurn(request("elicit", cardsOnly(), "x"), deps, undefined, CTX);
-    expect(deps.calls).toEqual(["interpretAnswer"]);
-    expect(typed.profileMd).not.toEqual(picked.profileMd);
-  });
-
-  it("offers the go pill once nothing is missing", async () => {
-    const res = await runTurn(request("elicit", fixture(), "ok"), fakeDeps(), undefined, CTX);
-    expect(res.pills).toEqual([GO_PILL]);
-    expect(res.message).toContain("That's everything I need");
   });
 });
 
@@ -328,8 +303,6 @@ describe("runTurn — every step's model calls carry the turn's context (technic
     const deps = fakeDeps({
       llm: () => llm,
       extractCards: async (handed, req) => (await call(handed), base.extractCards(handed, req)),
-      inferPreferences: async (handed, req) => (await call(handed), base.inferPreferences(handed, req)),
-      interpretAnswer: async (handed, req) => (await call(handed), base.interpretAnswer(handed, req)),
       discoverFields: async (req, opts) => (await call(opts?.llm), base.discoverFields(req, opts)),
       exploreField: async (req, opts) => (await call(opts?.llm), base.exploreField(req, opts)),
       generateQueries: async (req, opts) => (await call(opts?.llm), base.generateQueries(req, opts)),
@@ -339,8 +312,7 @@ describe("runTurn — every step's model calls carry the turn's context (technic
   }
 
   const STEPS: [string, () => TurnRequest, number][] = [
-    ["cards", () => request("cards", emptyProfile(), "my resume text"), 2],
-    ["elicit", () => request("elicit", cardsOnly(), "a typed answer"), 1],
+    ["cards", () => request("cards", emptyProfile(), "my resume text"), 1],
     ["discover", () => request("discover", cardsOnly(), "go"), 1],
     ["explore", () => request("explore", fixture(), "Explore F3: Forestry"), 1],
     ["queries", () => ({ ...request("queries", fixture()), input: { kind: "selectedRoles" } }), 1],
@@ -387,7 +359,7 @@ describe("turnErrorMessage", () => {
 });
 
 describe("runTurn — what the person typed (technical-plan.md D56)", () => {
-  const typed = setInputs(emptyProfile(), { resume: "typed resume\n## Skills\n> quoted", notes: "typed notes" });
+  const typed = setResumeInput(emptyProfile(), "typed resume\n## Skills\n> quoted");
 
   it("the cards turn takes its text from the message and returns the stored inputs unchanged", async () => {
     const texts: string[] = [];
@@ -407,7 +379,7 @@ describe("runTurn — what the person typed (technical-plan.md D56)", () => {
 
   it("a later turn returns them unchanged too", async () => {
     const withCard = { ...cardsOnly(), inputs: typed.inputs };
-    const res = await runTurn(request("elicit", withCard, "Energy"), fakeDeps(), undefined, CTX);
+    const res = await runTurn(request("discover", withCard, "go"), fakeDeps(), undefined, CTX);
     expect(parseProfile(res.profileMd!).profile.inputs).toEqual(typed.inputs);
   });
 });

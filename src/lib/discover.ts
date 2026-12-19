@@ -40,7 +40,6 @@
 
 import { z } from "zod";
 
-import { isOpenToSuggestions } from "./elicit";
 import type { CallMetrics, Llm } from "./llm";
 import {
   DROPPED_KEY,
@@ -55,6 +54,7 @@ import {
   MoveTypeSchema,
   type Profile,
   type Role,
+  activeCardSkills,
   activeCards,
   citedCardIds,
   upsertField,
@@ -414,7 +414,7 @@ export type DiscoverOutputMemory = z.infer<typeof DiscoverOutputSchemaMemory>;
  * role by its occupation and give one to three per field (technical-plan.md
  * D72).
  */
-export const DISCOVER_SYSTEM_PROMPT_CATALOGUE = `You help one career switcher find where their existing work fits in climate. You get their experience cards, their stated preferences, and a small reference catalogue of climate fields and example roles. You return 4-7 ranked fields, each with 1-3 roles, as JSON.
+export const DISCOVER_SYSTEM_PROMPT_CATALOGUE = `You help one career switcher find where their existing work fits in climate. You get their experience cards (each one a job title, lines from their resume in their own words, and the skills those lines show), the climate areas they picked, if any, and a small reference catalogue of climate fields and example roles. You return 4-7 ranked fields, each with 1-3 roles, as JSON.
 
 Rules that decide whether your answer is usable:
 
@@ -422,11 +422,11 @@ Rules that decide whether your answer is usable:
 
 2. Ground in the catalogue, then in what you know. Prefer catalogue fields: set "ref" to the catalogue id when you use one (and "ref" to the catalogue role id for a catalogue role). When this person's cards point somewhere the catalogue does not cover, name a real field or role you know well and set "ref" to null. You have no web access. "sources" may hold only URLs listed in the catalogue, copied exactly; never write a URL from memory, however sure you are, because any other URL is removed. A field or role outside the catalogue gets an empty "sources" list.
 
-3. Label the move honestly. "sector" = the same function they do today, moved into a climate company. "adjacent" = a related function that reuses most of their skills but changes the job. "retraining" = needs new credentials or a substantially new skill set. Rank sector and adjacent moves above retraining unless the person's preferences say they want to retrain.
+3. Label the move honestly. "sector" = the same function they do today, moved into a climate company. "adjacent" = a related function that reuses most of their skills but changes the job. "retraining" = needs new credentials or a substantially new skill set. Rank sector and adjacent moves above retraining.
 
-4. Name what you do not know. 1-3 short "uncertainties" per field: whether roles are in-house or freelance, how many companies hire for it in their location, whether a credential is expected, pay bands, and so on.
+4. Name what you do not know. 1-3 short "uncertainties" per field: whether roles are in-house or freelance, how many companies hire for it and where, whether a credential is expected, pay bands, and so on.
 
-5. Respect preferences. Location, work mode and retraining appetite are constraints when stated. Climate interests set the order, never the list: when the person names areas, rank fields in those areas first where the fit is comparable, and still include a strong fit outside them. Comparable means "strong" or "some": the person named those areas to see them first, so every field in a named area whose fit level is "strong" or "some" ranks above every field outside them, and only a "stretch" field in a named area gives way to a better fit outside. They did not ask to see nothing else, so a named area never removes a field you would otherwise list. The areas are unordered among themselves, and you judge which area a field belongs to from the work it does, not from the catalogue's sector-group headings, which are coarser. With no interests stated, rank on fit alone. Do not use excluded cards; they are not shown to you.
+5. Respect preferences. Climate interests set the order, never the list: when the person names areas, rank fields in those areas first where the fit is comparable, and still include a strong fit outside them. Comparable means "strong" or "some": the person named those areas to see them first, so every field in a named area whose fit level is "strong" or "some" ranks above every field outside them, and only a "stretch" field in a named area gives way to a better fit outside. They did not ask to see nothing else, so a named area never removes a field you would otherwise list. The areas are unordered among themselves, and you judge which area a field belongs to from the work it does, not from the catalogue's sector-group headings, which are coarser. With no interests stated, rank on fit alone. Do not use excluded cards; they are not shown to you.
 
 6. Roles: give 1-3 per field. Each has a title, 1-4 real example companies or organisation types, a "why" that cites cards, and the catalogue's sources when it is a catalogue role. One role is enough where one occupation is the honest answer; a second or third earns its place only when it is different work. The same occupation may sit under more than one field, each with its own "why".
 
@@ -444,7 +444,7 @@ Answer with the JSON only.`;
  * catalogue prompt's; rules 5 and 6 are the same minus what they said about
  * the catalogue. `discover.test.ts` checks both claims.
  */
-export const DISCOVER_SYSTEM_PROMPT_MEMORY = `You help one career switcher find where their existing work fits in climate. You get their experience cards, their stated preferences, and the fields already on their profile, if any. You have no web access: the fields, roles and example organisations you return come from what you know. You return 4-7 ranked fields, each with 1-3 roles, as JSON.
+export const DISCOVER_SYSTEM_PROMPT_MEMORY = `You help one career switcher find where their existing work fits in climate. You get their experience cards (each one a job title, lines from their resume in their own words, and the skills those lines show), the climate areas they picked, if any, and the fields already on their profile, if any. You have no web access: the fields, roles and example organisations you return come from what you know. You return 4-7 ranked fields, each with 1-3 roles, as JSON.
 
 The ten areas below are the frame for what counts as climate work. They are listed so that your coverage does not depend on which areas the person happened to name:
 
@@ -467,11 +467,11 @@ Rules that decide whether your answer is usable:
 
 2. Name real fields and roles you know well. Everything in your answer comes from your own knowledge, so stay with parts of the climate economy you can describe concretely: what the organisations there do, which functions they hire for, and what those jobs are called on a job board. The person will search for jobs in the occupations you name, and a field or occupation that sounds plausible but is not hired for sends them looking for jobs that do not exist. Where you know a field well but are unsure of something about it, keep the field and put the doubt in its "uncertainties". Where you would be guessing that the field hires for this person's function at all, leave it out. Write no URL or web address anywhere in your answer: you cannot check a link from memory, a wrong or dead one costs the person's trust in the rest of the page, and any that you write is removed before the person sees it.
 
-3. Label the move honestly. "sector" = the same function they do today, moved into a climate company. "adjacent" = a related function that reuses most of their skills but changes the job. "retraining" = needs new credentials or a substantially new skill set. Rank sector and adjacent moves above retraining unless the person's preferences say they want to retrain.
+3. Label the move honestly. "sector" = the same function they do today, moved into a climate company. "adjacent" = a related function that reuses most of their skills but changes the job. "retraining" = needs new credentials or a substantially new skill set. Rank sector and adjacent moves above retraining.
 
-4. Name what you do not know. 1-3 short "uncertainties" per field: whether roles are in-house or freelance, how many companies hire for it in their location, whether a credential is expected, pay bands, and so on.
+4. Name what you do not know. 1-3 short "uncertainties" per field: whether roles are in-house or freelance, how many companies hire for it and where, whether a credential is expected, pay bands, and so on.
 
-5. Respect preferences. Location, work mode and retraining appetite are constraints when stated. Climate interests set the order, never the list: when the person names areas, rank fields in those areas first where the fit is comparable, and still include a strong fit outside them. Comparable means "strong" or "some": the person named those areas to see them first, so every field in a named area whose fit level is "strong" or "some" ranks above every field outside them, and only a "stretch" field in a named area gives way to a better fit outside. They did not ask to see nothing else, so a named area never removes a field you would otherwise list. The areas are unordered among themselves, and you judge which area a field belongs to from the work it does. With no interests stated, rank on fit alone. Do not use excluded cards; they are not shown to you.
+5. Respect preferences. Climate interests set the order, never the list: when the person names areas, rank fields in those areas first where the fit is comparable, and still include a strong fit outside them. Comparable means "strong" or "some": the person named those areas to see them first, so every field in a named area whose fit level is "strong" or "some" ranks above every field outside them, and only a "stretch" field in a named area gives way to a better fit outside. They did not ask to see nothing else, so a named area never removes a field you would otherwise list. The areas are unordered among themselves, and you judge which area a field belongs to from the work it does. With no interests stated, rank on fit alone. Do not use excluded cards; they are not shown to you.
 
 6. Roles: give 1-3 per field. Each has a title, 1-4 example companies, and a "why" that cites cards. One role is enough where one occupation is the honest answer; a second or third earns its place only when it is different work. The same occupation may sit under more than one field, each with its own "why".
 
@@ -496,38 +496,25 @@ export function renderCardsForDiscover(profile: Profile): string {
     .map(
       (c) =>
         `### ${c.id}: ${c.title}\n` +
-        `- Situation: ${c.situation}\n` +
-        `- Actions: ${c.actions}\n` +
-        `- Results: ${c.results}\n` +
-        `- Skills: ${c.skills.join(", ")}`,
+        `- Highlights:\n${c.highlights.map((h) => `  - ${h}`).join("\n")}\n` +
+        `- Skills: ${activeCardSkills(profile, c).join(", ")}`,
     )
     .join("\n\n");
 }
 
 /**
- * Stated (and inferred) preferences, one per line; deterministic order.
- * Seniority is left out on purpose: role titles carry no level, so discovery
- * has nothing to do with it (technical-plan.md D48). Climate interests are
- * sent as an unordered set of named areas that order the fields and never
- * filter them (technical-plan.md D54); "open to suggestions" names no area,
- * so it sends no line and the prompt's "no interests stated" case applies.
+ * What the person told us, one line each; deterministic order. Climate
+ * interests are sent as an unordered set of named areas that order the fields
+ * and never filter them (technical-plan.md D54). Nothing here is guessed from
+ * the resume (decisions.md 2026-12-17-default-3).
  */
 export function renderPreferencesForDiscover(profile: Profile): string {
   const p = profile.preferences;
   const lines: string[] = [];
-  const single = (label: string, v: { value: string; source: string } | undefined) => {
-    if (v !== undefined && v.value.trim() !== "") lines.push(`- ${label}: ${v.value} (${v.source})`);
-  };
-  single("Location", p.location);
-  single("Work mode", p.workMode);
-  single("Retraining appetite", p.retrainingAppetite);
-  const interests = p.climateInterests;
-  if (interests !== undefined && interests.values.length > 0 && !isOpenToSuggestions(profile)) {
-    lines.push(
-      `- Climate interests (areas named, in no order of preference): ${interests.values.join("; ")} (${interests.source})`,
-    );
+  if (p.climateInterests.length > 0) {
+    lines.push(`- Climate interests (areas named, in no order of preference): ${p.climateInterests.join("; ")}`);
   }
-  for (const o of p.other) lines.push(`- ${o.key}: ${o.value} (${o.source})`);
+  for (const o of p.other) lines.push(`- ${o.key}: ${o.value}`);
   // Accepted unless removed (technical-plan.md D53): an inferred skill the
   // person never touched is sent, a removed one is not.
   const skills = activeSkills(profile);

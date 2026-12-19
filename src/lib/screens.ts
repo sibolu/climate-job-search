@@ -4,14 +4,14 @@
  * parsed profile plus a little turn state, so it is unit tested directly and
  * the components in `src/components/shell/` stay presentational.
  *
- * Browser-safe: it imports `profile.ts`, `elicit.ts`, `boards.ts` and
- * `workspace.ts` only — tables and pure helpers, no model call.
+ * Browser-safe: it imports `profile.ts`, `climate-areas.ts`,
+ * `boards.ts`, `session.ts` and `workspace.ts` only — tables and pure helpers, no model call.
  */
 
-import type { AnswerPill } from "./session";
-import { pillsFor } from "./elicit";
+import { CLIMATE_AREAS, isClimateInterest } from "./climate-areas";
 import type { Board, Field, Profile, Query, Role } from "./profile";
 import { activeCards, citedCardIds, isDropped, rolesForField } from "./profile";
+import { type AnswerPill, MAX_MESSAGE_CHARS } from "./session";
 import { liveQueryForRole, selectedRoles } from "./workspace";
 
 // ---------------------------------------------------------------------------
@@ -19,10 +19,10 @@ import { liveQueryForRole, selectedRoles } from "./workspace";
 // ---------------------------------------------------------------------------
 
 /** Every main panel the beta shell can render. */
-export type Screen = "resume" | "highlights" | "pending" | "roles" | "searches";
+export type Screen = "resume" | "experience" | "pending" | "roles" | "searches";
 
 /** The four header steps, in flow order (technical-plan.md D55). */
-export type NavStep = "resume" | "highlights" | "roles" | "searches";
+export type NavStep = "resume" | "experience" | "roles" | "searches";
 
 /**
  * Which panel the person navigated to. The screen is otherwise derived, so
@@ -31,11 +31,11 @@ export type NavStep = "resume" | "highlights" | "roles" | "searches";
  */
 export type View = NavStep;
 
-export const NAV_STEPS: readonly NavStep[] = ["resume", "highlights", "roles", "searches"];
+export const NAV_STEPS: readonly NavStep[] = ["resume", "experience", "roles", "searches"];
 
 export const NAV_LABELS: Record<NavStep, string> = {
   resume: "Resume",
-  highlights: "Highlights",
+  experience: "Skills & experience",
   roles: "Roles",
   searches: "Searches",
 };
@@ -47,32 +47,33 @@ export interface ScreenInput {
   hasFields: boolean;
   /** A turn is in flight. */
   busy: boolean;
+  /** The screen the running turn leads to; the nav marks it while the person waits. */
+  goal?: NavStep;
   /** Some selected role has a live search (`hasLiveQueries`). */
   hasQueries?: boolean;
   /**
    * The panel the person navigated to. Unset, or a step not reached yet,
-   * falls back to Highlights before discovery and Roles after.
+   * falls back to Skills & experience before discovery and Roles after.
    */
   view?: View;
 }
 
 /**
- * Which main panel renders. One turn is in flight at a time (D38), so a busy
- * shell always shows the pending screen — except before any card exists,
- * where there is nothing behind it yet and the Resume page keeps its own
- * spinner. Every reached step is a link back (technical-plan.md D55).
+ * Which main panel renders. One run is in flight at a time (D38), so a busy
+ * shell always shows the pending screen. Every reached step is a link back
+ * (technical-plan.md D55).
  */
 export function currentScreen(input: ScreenInput): Screen {
   const { hasCards, hasFields, busy, view } = input;
-  if (busy) return hasCards ? "pending" : "resume";
+  if (busy) return "pending";
   if (!hasCards) return "resume";
   if (view !== undefined && navStepEnabled(view, input)) return view;
-  return hasFields ? "roles" : "highlights";
+  return hasFields ? "roles" : "experience";
 }
 
-/** The header step highlighted for a screen. */
-export function navStepFor(screen: Screen): NavStep {
-  return screen === "pending" ? "roles" : screen;
+/** The header step marked for a screen: while a run is in flight, the one it leads to. */
+export function navStepFor(screen: Screen, goal: NavStep = "roles"): NavStep {
+  return screen === "pending" ? goal : screen;
 }
 
 /**
@@ -81,85 +82,78 @@ export function navStepFor(screen: Screen): NavStep {
  */
 export function navStepEnabled(step: NavStep, input: ScreenInput): boolean {
   if (step === "resume") return true;
-  if (step === "highlights") return input.hasCards;
+  if (step === "experience") return input.hasCards;
   if (step === "roles") return input.hasFields;
   return input.hasQueries === true;
 }
 
 // ---------------------------------------------------------------------------
-// The first-run text (D39)
+// The Resume page (technical-plan.md D55, D56)
 // ---------------------------------------------------------------------------
 
-export const NOTES_LABEL = "Notes:";
-
 /**
- * The cards turn's input. The optional notes box is appended under a `Notes:`
- * label so the cards step can read constraints from it; an empty notes box
- * omits the whole block (technical-plan.md D39).
- */
-export function composeStartText(pasted: string, notes: string): string {
-  const body = pasted.trim();
-  const extra = notes.trim();
-  if (extra === "") return body;
-  return `${body}\n\n${NOTES_LABEL}\n${extra}`;
-}
-
-/**
- * What the Resume page shows (technical-plan.md D55, D56). Before any card
- * exists it is the entry form, both boxes starting from what was typed last
- * (non-empty only when an earlier Start failed). Once the resume has been
- * read it shows the stored text read-only; a profile saved before inputs
- * were kept has no stored resume, and says so instead.
+ * What the Resume page shows. Before any card exists it is the entry form,
+ * its box starting from what was pasted last (non-empty only when an earlier
+ * read failed). Once the resume has been read it shows the stored text
+ * read-only; a profile with no stored resume says so instead.
  */
 export type ResumeView =
-  | { kind: "entry"; resume: string; notes: string }
-  | { kind: "stored"; resume: string; notes?: string }
+  | { kind: "entry"; resume: string }
+  | { kind: "stored"; resume: string }
   | { kind: "notStored" };
 
 export function resumeView(p: Profile): ResumeView {
-  const { resume, notes } = p.inputs;
-  if (p.cards.length === 0) return { kind: "entry", resume, notes };
-  if (resume.trim() === "") return { kind: "notStored" };
-  return notes.trim() === "" ? { kind: "stored", resume } : { kind: "stored", resume, notes };
+  const { resume } = p.inputs;
+  if (p.cards.length === 0) return { kind: "entry", resume };
+  return resume.trim() === "" ? { kind: "notStored" } : { kind: "stored", resume };
+}
+
+/**
+ * Why a paste cannot be read yet, as the sentence shown under the box, or
+ * undefined when it can. The buttons stay pressable and this says what is
+ * missing, rather than a greyed-out button that says nothing.
+ */
+export function resumeProblem(text: string): string | undefined {
+  const length = text.trim().length;
+  if (length === 0) return "Paste your resume or bio first.";
+  if (length > MAX_MESSAGE_CHARS) {
+    return `That is ${length.toLocaleString("en-US")} characters, and the limit is ${MAX_MESSAGE_CHARS.toLocaleString("en-US")}. Paste the most relevant part.`;
+  }
+  return undefined;
+}
+
+/** Shown when a paste was read but held no work experience to go on. */
+export const NO_EXPERIENCE_TEXT =
+  "I couldn't find any work experience in that. Add a job title and what you did there, then try again.";
+
+/**
+ * The secondary button beside "Find climate roles" on the Resume page:
+ * "first" only while there is a resume still to read.
+ */
+export function reviewSkillsLabel(resumeRead: boolean): string {
+  return resumeRead ? "Review my skills" : "Review my skills first";
 }
 
 // ---------------------------------------------------------------------------
 // The interest question (technical-plan.md D54)
 // ---------------------------------------------------------------------------
 
-/**
- * Plain-words names for the asked questions. `PREFERENCE_LABELS` in
- * `elicit.ts` are profile keys; these are what a person reads on screen. One
- * question is asked, optional and multi-select (D54).
- */
-export const QUESTION_LABELS = {
-  climateInterests: "Which area of climate work interests you most?",
-} as const;
+/** The one question asked, optional and multi-select (D54). */
+export const INTEREST_QUESTION = "Which areas of climate work interest you?";
 
 /** The line under the interest question: picks rank, never filter (D54). */
 export const INTEREST_NOTE =
   "Pick as many as you like. Your picks decide which roles are listed first; roles in other areas still appear.";
 
-export interface InterestPill extends AnswerPill {
+export interface InterestPill {
+  area: string;
   /** This area is one of the person's picks; drawn pressed. */
   pressed: boolean;
 }
 
-function sameAnswer(a: string, b: string): boolean {
-  return a.trim().toLowerCase() === b.trim().toLowerCase();
-}
-
-/**
- * The six climate areas in `CLIMATE_AREAS` order, each pressed when the
- * profile's `Climate interests` holds it. Tapping one toggles it through
- * `toggleClimateInterest`; picking none is a valid answer (D54).
- */
+/** The six climate areas in `CLIMATE_AREAS` order; picking none is a valid answer (D54). */
 export function interestPills(p: Profile): InterestPill[] {
-  const values = p.preferences.climateInterests?.values ?? [];
-  return pillsFor("climateInterests").map((pill) => ({
-    ...pill,
-    pressed: values.some((value) => sameAnswer(value, pill.value)),
-  }));
+  return CLIMATE_AREAS.map((area) => ({ area, pressed: isClimateInterest(p, area) }));
 }
 
 // ---------------------------------------------------------------------------
@@ -180,19 +174,40 @@ export interface FindRolesGate {
 }
 
 /**
- * Discovery never auto-starts (D38): the person excludes highlights first,
- * and the turn costs about $0.50. The interest question is optional, so only
- * an active highlight is required (D54). The note names only things visible
- * on the Highlights screen, never a panel that no longer exists (D49).
+ * Discovery starts only when the person presses "Find climate roles", from
+ * the Resume page (which reads the resume first) or from Skills & experience
+ * (decisions.md 2026-12-17-default-1). Only an active experience is required;
+ * the interest question is optional (D54). The note names only things on the
+ * Skills & experience screen.
  */
 export function findRolesGate(p: Profile): FindRolesGate {
   if (activeCards(p).length === 0) {
-    return { enabled: false, note: "Include at least one highlight above first." };
+    return { enabled: false, note: "Include at least one experience above first." };
   }
   if (p.fields.length > 0) {
     return { enabled: true, note: "Running this again updates your roles." };
   }
   return { enabled: true, note: "You can come back and change any of this." };
+}
+
+// ---------------------------------------------------------------------------
+// The Skills & experience screen
+// ---------------------------------------------------------------------------
+
+/** Resume lines a card shows before "Show N more". */
+export const HIGHLIGHTS_SHOWN = 3;
+
+/** Highlights → the card editor's text box: a blank line between them, since a long one wraps. */
+export function highlightsToText(highlights: readonly string[]): string {
+  return highlights.join("\n\n");
+}
+
+/** The card editor's text box → highlights: one per line, bullet marks and blank lines dropped. */
+export function highlightsFromText(text: string): string[] {
+  return text
+    .split("\n")
+    .map((line) => line.replace(/^\s*[-*•]\s+/, "").trim())
+    .filter((line) => line !== "");
 }
 
 // ---------------------------------------------------------------------------
@@ -259,18 +274,18 @@ export const MOVE_LABELS: Record<string, string> = {
 
 /** The id → title lookup `citationsToTitles` and the "Based on" lines use. */
 function cardTitles(p: Profile): Map<string, string> {
-  return new Map(p.cards.map((card) => [card.id, card.title.trim() || "one of your highlights"]));
+  return new Map(p.cards.map((card) => [card.id, card.title.trim() || "one of your experiences"]));
 }
 
 /**
  * Renders card ids in model text as the cards' titles, so the person never
  * sees a raw `C3`: "C1's ranking work and C3" becomes "Grid analyst's ranking
- * work and Ops lead". An id with no card reads "one of your highlights".
+ * work and Ops lead". An id with no card reads "one of your experiences".
  */
 export function citationsToTitles(p: Profile, text: string): string {
   const titles = cardTitles(p);
   return text.replace(/\bC(\d+)\b/g, (_match, digits: string) => {
-    return titles.get(`C${Number(digits)}`) ?? "one of your highlights";
+    return titles.get(`C${Number(digits)}`) ?? "one of your experiences";
   });
 }
 
@@ -296,7 +311,7 @@ export interface RoleRow {
   companies: string;
 }
 
-/** One highlight a field is based on: its title and the field's evidence line for it. */
+/** One experience a field is based on: its title and the field's evidence line for it. */
 export interface BasedOnLine {
   title: string;
   /** The field's evidence sentence for this card, card ids rendered as titles; "" when it has none. */
@@ -309,7 +324,7 @@ export interface RoleGroupView {
   moveLabel?: string;
   /** The field's two-sentence summary, with card ids rendered as card titles. */
   summary: string;
-  /** The highlights the field cites, in citation order, one per card (technical-plan.md D57). */
+  /** The experiences the field cites, in citation order, one per card (technical-plan.md D57). */
   basedOn: BasedOnLine[];
   /** The field's uncertainty, with card ids rendered as card titles. */
   uncertain: string;

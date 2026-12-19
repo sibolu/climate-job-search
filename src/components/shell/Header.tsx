@@ -16,7 +16,7 @@ export interface HeaderProps {
 /**
  * The product name, the four-step nav and "Your profile". The nav is always
  * shown: every step the person has reached is a link back to its screen, and
- * steps ahead are disabled, so there is no way to jump ahead of the
+ * steps ahead are disabled (all of them while a run is in flight), so there is no way to jump ahead of the
  * sequential flow (technical-plan.md D38, D55). "Start over" lives only on
  * the Resume page. There is no rail: the profile opens from here
  * (technical-plan.md D49).
@@ -42,7 +42,7 @@ export default function Header({
             key={step}
             type="button"
             className="cc-step"
-            disabled={!navStepEnabled(step, input)}
+            disabled={input.busy || !navStepEnabled(step, input)}
             aria-current={step === current ? "step" : undefined}
             onClick={() => onNavigate(step)}
           >
