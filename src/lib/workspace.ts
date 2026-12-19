@@ -13,6 +13,9 @@
 import { isRetiredQuery } from "./boards";
 import type { Card, Field, FieldStatus, Profile, Query, Role } from "./profile";
 import {
+  activeCardSkills,
+  activeCards,
+  activeSkills,
   normalizeInputText,
   parseProfile,
   rejectSkill,
@@ -91,12 +94,45 @@ export function restoreProfileSkill(state: SessionState, skill: string): Session
 }
 
 /**
- * Saves an edited experience. A skill typed into the card joins the skills in
- * use, and typing back one that was removed restores it, so the card and the
- * Skills list never disagree about what reaches the next step.
+ * Saves an edited experience. `card.skills` is what the editor showed and the
+ * person left there: the card's skills in use (`activeCardSkills`), edited.
+ * Only the difference touches the Skills list, so the card and the list never
+ * disagree about what reaches the next step:
+ * - a skill typed in that is not in use joins the skills in use, and typing
+ *   back one that was removed restores it;
+ * - a skill deleted from the card is removed, unless another card left in
+ *   still has it;
+ * - every other skill stays where it is, so saving does not reorder the list
+ *   or bring back skills removed elsewhere. Those removed skills stay on the
+ *   card, hidden, so restoring one from the Skills list shows it here again.
  */
 export function saveCardEdit(state: SessionState, card: Card): SessionState {
-  return updateProfile(state, (p) => card.skills.reduce(restoreSkill, upsertCard(p, card)));
+  return updateProfile(state, (p) => {
+    const keyOf = (skill: string) => skill.trim().toLowerCase();
+    const before = p.cards.find((c) => c.id === card.id);
+    const shownBefore = before ? activeCardSkills(p, before) : [];
+    const shownKeys = new Set(shownBefore.map(keyOf));
+    const typedKeys = new Set(card.skills.map(keyOf));
+    const hidden = (before?.skills ?? []).filter(
+      (s) => !shownKeys.has(keyOf(s)) && !typedKeys.has(keyOf(s)),
+    );
+    let next = upsertCard(p, { ...card, skills: [...card.skills, ...hidden] });
+
+    const inUse = new Set(activeSkills(next).map(keyOf));
+    for (const skill of card.skills) {
+      if (!shownKeys.has(keyOf(skill)) && !inUse.has(keyOf(skill))) next = restoreSkill(next, skill);
+    }
+
+    const elsewhere = new Set(
+      activeCards(next)
+        .filter((c) => c.id !== card.id)
+        .flatMap((c) => activeCardSkills(next, c).map(keyOf)),
+    );
+    for (const skill of shownBefore) {
+      if (!typedKeys.has(keyOf(skill)) && !elsewhere.has(keyOf(skill))) next = rejectSkill(next, skill);
+    }
+    return next;
+  });
 }
 
 /** Cards in file order, excluded ones included: the Skills & experience screen lists them all. */

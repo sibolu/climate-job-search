@@ -206,7 +206,13 @@ export default function AppShell({ testVersion }: AppShellProps) {
       // maxDuration, a proxy closing the body) is a failed turn, not a success.
       if (failed === undefined && !answered) failed = TURN_DROPPED_TEXT;
       if (answered) persist(session);
-      if (failed === undefined && activeCards(parseProfile(session.profileMd).profile).length === 0) {
+      // Only reading the resume can find no experience; a later turn after
+      // every card was left out is still a success.
+      if (
+        failed === undefined &&
+        turn.step === "cards" &&
+        activeCards(parseProfile(session.profileMd).profile).length === 0
+      ) {
         failed = NO_EXPERIENCE_TEXT;
       }
       if (failed !== undefined) break;

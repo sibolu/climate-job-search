@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Card, Field, Profile, Query } from "./profile";
-import { activeCards, emptyProfile, parseProfile, serializeProfile, activeSkills } from "./profile";
+import { activeCardSkills, activeCards, emptyProfile, parseProfile, serializeProfile, activeSkills } from "./profile";
 import type { QueryFeedback } from "./session";
 import {
   MAX_MESSAGE_CHARS,
@@ -406,5 +406,46 @@ describe("saveCardEdit", () => {
     const p = profileView(saveCardEdit(base(), { ...card("C1"), skills: ["Python", "sql"] })).profile;
     expect(p.skills.excluded).toEqual([]);
     expect(activeSkills(p).map((s) => s.toLowerCase())).toContain("sql");
+  });
+
+  // The editor shows `activeCardSkills`, so a removed skill is not in what it saves.
+  const withRemoved = () =>
+    stateWith({
+      ...emptyProfile(),
+      cards: [{ ...card("C1"), skills: ["Python", "demand forecasting"] }, { ...card("C2"), skills: ["data pipelines"] }],
+      skills: { confirmed: [], inferred: ["Python", "data pipelines"], excluded: ["demand forecasting"], extra: {} },
+    });
+
+  it("does not bring back a skill removed elsewhere when only the title changes", () => {
+    const p = profileView(saveCardEdit(withRemoved(), { ...card("C1"), title: "Fixed typo", skills: ["Python"] })).profile;
+    expect(p.skills.excluded).toEqual(["demand forecasting"]);
+    expect(activeSkills(p)).not.toContain("demand forecasting");
+    expect(activeCardSkills(p, p.cards[0]!)).toEqual(["Python"]);
+    // Kept on the card, hidden, so restoring it from the Skills list shows it again.
+    expect(p.cards[0]!.skills).toContain("demand forecasting");
+  });
+
+  it("leaves the Skills list order alone when the skills are unchanged", () => {
+    const before = profileView(withRemoved()).profile.skills;
+    const p = profileView(saveCardEdit(withRemoved(), { ...card("C2"), skills: ["data pipelines"] })).profile;
+    expect(p.skills).toEqual(before);
+  });
+
+  it("removes a skill deleted from the card when no other card has it", () => {
+    const p = profileView(saveCardEdit(withRemoved(), { ...card("C2"), skills: [] })).profile;
+    expect(activeSkills(p)).not.toContain("data pipelines");
+    expect(p.skills.excluded).toContain("data pipelines");
+    expect(p.cards[1]!.skills).toEqual([]);
+  });
+
+  it("keeps a skill deleted from one card while another card still has it", () => {
+    const shared = stateWith({
+      ...emptyProfile(),
+      cards: [{ ...card("C1"), skills: ["Python"] }, { ...card("C2"), skills: ["Python"] }],
+      skills: { confirmed: [], inferred: ["Python"], excluded: [], extra: {} },
+    });
+    const p = profileView(saveCardEdit(shared, { ...card("C1"), skills: [] })).profile;
+    expect(activeSkills(p)).toEqual(["Python"]);
+    expect(p.cards[0]!.skills).toEqual([]);
   });
 });

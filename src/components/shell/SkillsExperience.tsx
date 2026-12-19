@@ -100,6 +100,7 @@ export default function SkillsExperience({
               <CardEditor
                 key={card.id}
                 card={card}
+                skills={activeCardSkills(profile, card)}
                 onCancel={() => setEditing(undefined)}
                 onSave={(next) => {
                   onEditCard(next);
@@ -162,15 +163,17 @@ export default function SkillsExperience({
 
 interface CardEditorProps {
   card: Card;
+  /** The card's skills in use: removed ones stay out of the box, so saving never brings them back. */
+  skills: string[];
   onSave: (card: Card) => void;
   onCancel: () => void;
 }
 
-function CardEditor({ card, onSave, onCancel }: CardEditorProps) {
+function CardEditor({ card, skills, onSave, onCancel }: CardEditorProps) {
   const [draft, setDraft] = useState({
     title: card.title,
     highlights: highlightsToText(card.highlights),
-    skills: card.skills.join(", "),
+    skills: skills.join(", "),
   });
 
   const set = (key: keyof typeof draft) => (value: string) =>
