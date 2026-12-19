@@ -11,7 +11,7 @@ export interface PendingProps {
 
 /**
  * The main column while a turn is in flight: the status line, the elapsed
- * clock and the progress lines the server actually streams. One turn is in
+ * clock and the progress lines the server actually streams. One run is in
  * flight at a time, so there are no counts or estimates (D38); there is no
  * rail, so the log lives here (technical-plan.md D49).
  */

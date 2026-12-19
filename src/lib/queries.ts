@@ -67,7 +67,6 @@ import {
   rolesForField,
   selectedRoles,
   setFieldStatus,
-  setPreference,
   setQueryStatus,
   setSessionNotes,
   upsertField,
@@ -164,8 +163,6 @@ export function generateOutputSchema(roleIds: readonly string[]) {
   return z.object(Object.fromEntries(roleIds.map((id) => [id, RoleQueryDraftSchema])));
 }
 
-export const PreferenceEditKeySchema = z.enum(["location", "workMode", "seniority", "retrainingAppetite"]);
-
 export const ReviseOutputSchema = z.object({
   explanation: z.string(),
   retire: z.array(z.object({ id: z.string(), reason: z.string() })),
@@ -173,7 +170,6 @@ export const ReviseOutputSchema = z.object({
   narrow: z.array(z.object({ id: z.string(), query: z.string() })),
   fieldStatus: z.array(z.object({ id: z.string(), status: FieldStatusSchema, reason: z.string() })),
   notes: z.string().nullable(),
-  preferenceEdits: z.array(z.object({ key: PreferenceEditKeySchema, value: z.string() })),
 });
 export type ReviseOutput = z.infer<typeof ReviseOutputSchema>;
 
@@ -225,7 +221,6 @@ export const REVISE_SYSTEM_PROMPT = `You revise LinkedIn job searches for one ca
 - add: further queries, each with query, fieldIds and rationale. Add one only when the reason calls for a search the existing ones do not cover.
 - fieldStatus: only when the reason is about a field itself, such as a hard requirement (license, degree, clearance) the person lacks or will not pursue. You may move candidate or unsure fields, and move an accepted field the query serves to unsure. Never reject an accepted field; the person decides that.
 - notes: one short line for the session notes, or null.
-- preferenceEdits: only when the reason states a preference about location, work mode, seniority or retraining appetite.
 For a good verdict retire nothing, narrow nothing and add nothing unless the reason asks for a variation.
 
 ${LINKEDIN_SYNTAX}
@@ -233,7 +228,7 @@ ${LINKEDIN_SYNTAX}
 Rules for every query:
 - fieldIds lists only ids from the Fields section, and every query serves at least one. Build the query from the job titles employers post for the role's occupation (the one for doing the work and, where the occupation has one, the one for managing the people who do it) and the field's own terms as they appear in the roles and fit reasoning; never a bare generic word such as "climate" or "sustainability".
 - ${NO_LEVEL_WORDS}
-- ${NO_LOCATION} Use the stated location and work mode only as context for which fields and role titles are realistic.
+- ${NO_LOCATION}
 - Learn from tried queries: never repeat a listed query, keep what made a good query good, avoid what made a bad one bad.
 - rationale is one sentence naming the field ids and terms the query targets and why those terms were chosen.
 - Use nothing about the person beyond what the profile states; invent no personal detail.`;
@@ -246,16 +241,12 @@ function fieldsInPlay(p: Profile): Field[] {
   return p.fields.filter((f) => FIELDS_IN_PLAY.includes(f.status));
 }
 
-/** Revision context. Seniority is deliberately absent: no query may carry a level word. */
+/** Revision context: the areas the person picked, and any line they added by hand. */
 function renderPreferences(p: Profile): string {
-  const pr = p.preferences;
-  const text = (v: { value: string } | undefined) => v?.value ?? "(not stated)";
+  const { climateInterests, other } = p.preferences;
   return [
-    `- Location (context for what is realistic; never a query term): ${text(pr.location)}`,
-    `- Work mode (context for what is realistic; never a query term): ${text(pr.workMode)}`,
-    `- Retraining appetite: ${text(pr.retrainingAppetite)}`,
-    `- Climate interests: ${pr.climateInterests?.values.join(", ") ?? "(not stated)"}`,
-    ...pr.other.map((o) => `- ${o.key}: ${o.value}`),
+    `- Climate interests: ${climateInterests.length === 0 ? "(none picked)" : climateInterests.join(", ")}`,
+    ...other.map((o) => `- ${o.key}: ${o.value}`),
   ].join("\n");
 }
 
@@ -365,7 +356,7 @@ function renderFieldForQueries(p: Profile, field: Field, roles: readonly Role[])
  */
 export function buildGenerateMessage(p: Profile, roles: readonly Role[]): string {
   const fields = p.fields.filter((f) => roles.some((r) => r.fieldId === f.id));
-  const interests = p.preferences.climateInterests?.values ?? [];
+  const interests = p.preferences.climateInterests;
   // Accepted unless removed (technical-plan.md D53).
   const skills = activeSkills(p);
   return [
@@ -792,10 +783,6 @@ export function applyRevision(
   if (notes !== "") {
     const current = next.sessionNotes.trim();
     next = setSessionNotes(next, current === "" ? notes : `${current}\n\n${notes}`);
-  }
-  for (const e of output.preferenceEdits) {
-    if (e.value.trim() === "") continue;
-    next = setPreference(next, e.key, e.value, "inferred");
   }
 
   return {

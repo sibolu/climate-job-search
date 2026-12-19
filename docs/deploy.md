@@ -249,7 +249,7 @@ either leaves only the access-code gate in front of dev, as in production:
    window:
    - a wrong code on `/enter` is refused;
    - a code from `codes:add` (see "Access codes and spend caps") leads
-     through paste → Highlights → Roles → Searches;
+     through paste → Roles → Searches;
    - new rows appear in `llm_usage` (query below), one per model call, and
      that code's total in `codes:list` has gone up.
 

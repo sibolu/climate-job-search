@@ -194,7 +194,7 @@ describe("generation prompt", () => {
 describe("generateQueries", () => {
   it("does not send what the person typed, and returns it in the profile (technical-plan.md D56)", async () => {
     const MARKER = "TYPED-INPUT-MARKER-7f3a";
-    const inputs = { resume: `resume ${MARKER}`, notes: `notes ${MARKER}`, extra: { Later: `later ${MARKER}` } };
+    const inputs = { resume: `resume ${MARKER}`, extra: { Later: `later ${MARKER}` } };
     const llm = fakeLlm([roleOutput()]);
     const result = await generateQueries({ sessionId: SESSION_ID, profile: { ...engineer(), inputs } }, { llm });
 
@@ -357,12 +357,11 @@ describe("reviseQueries", () => {
       { id: "F42", status: "unsure", reason: "unknown" },
     ],
     notes: "User will not pursue a PE license; steer away from stamped-design roles.",
-    preferenceEdits: [{ key: "retrainingAppetite", value: "short courses only; no PE license" }],
   };
 
   it("does not send what the person typed, and returns it in the profile (technical-plan.md D56)", async () => {
     const MARKER = "TYPED-INPUT-MARKER-7f3a";
-    const inputs = { resume: `resume ${MARKER}`, notes: `notes ${MARKER}`, extra: { Later: `later ${MARKER}` } };
+    const inputs = { resume: `resume ${MARKER}`, extra: { Later: `later ${MARKER}` } };
     const llm = fakeLlm([output]);
     const result = await reviseQueries(
       { sessionId: SESSION_ID, profile: { ...engineer(), inputs }, feedback },
@@ -435,7 +434,7 @@ describe("reviseQueries", () => {
     expect(p.sessionNotes).toBe(
       "Discussed F1 and F2. User does not want to pursue a PE license.\n\nUser will not pursue a PE license; steer away from stamped-design roles.",
     );
-    expect(p.preferences.retrainingAppetite).toEqual({ value: "short courses only; no PE license", source: "inferred" });
+    expect(p.preferences).toEqual(engineer().preferences);
     expect(parseProfile(serializeProfile(p)).profile).toEqual(p);
   });
 

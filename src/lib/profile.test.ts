@@ -6,14 +6,12 @@ import { describe, expect, it } from "vitest";
 import {
   ProfileSchema,
   activeCards,
-  addOtherPreference,
   rolesForField,
   selectedRoles,
   setQueryText,
   setRoleSelected,
   citedCardIds,
   emptyProfile,
-  missingPreferences,
   moveSkill,
   nextCardId,
   nextFieldId,
@@ -26,16 +24,16 @@ import {
   serializeProfileForPrompt,
   setCardExcluded,
   setClimateInterests,
-  setInputs,
+  setResumeInput,
   setFieldExplored,
   setFieldStatus,
-  setPreference,
   setQueryStatus,
   upsertCard,
   upsertField,
   upsertQuery,
   upsertRole,
   type Profile,
+  activeCardSkills,
   activeSkills,
 } from "./profile";
 
@@ -75,7 +73,7 @@ describe("fixtures round-trip", () => {
       it("is populated across all sections", () => {
         const p = first.profile;
         expect(p.cards.length).toBeGreaterThanOrEqual(3);
-        expect(p.cards.every((c) => c.situation && c.actions && c.results && c.skills.length > 0)).toBe(true);
+        expect(p.cards.every((c) => c.highlights.length > 0 && c.skills.length > 0)).toBe(true);
         expect(p.skills.confirmed.length).toBeGreaterThan(0);
         expect(p.skills.inferred.length).toBeGreaterThan(0);
         expect(p.skills.excluded.length).toBeGreaterThan(0);
@@ -117,12 +115,13 @@ describe("fixtures round-trip", () => {
 });
 
 describe("hand edits survive reload", () => {
-  it("keeps an edited Results line, an unknown key and an unknown section", () => {
+  it("keeps an edited highlight, an unknown key and an unknown section", () => {
     const md = fixture("web-designer")
       .replace(
-        "- **Results:** Mobile bounce fell to 18%; rebate enrollment completions doubled in the first quarter after launch.",
-        "- **Results:** Mobile bounce fell to 18%. Also won an internal design award.\n- **Client:** Example Electric (regional utility)",
+        "  - designed responsive flows for billing, the outage map and rebate enrollment\n",
+        "  - Mobile bounce fell to 18%. Also won an internal design award.\n",
       )
+      .replace("- **Skills:** UX research", "- **Client:** Example Electric (regional utility)\n- **Skills:** UX research")
       .replace("## Session Notes", "## Companies I already applied to\n\n- Example Utility Software (rejected)\n- Sample Grid Services\n\n## Session Notes");
 
     const first = parseProfile(md);
@@ -130,7 +129,7 @@ describe("hand edits survive reload", () => {
 
     for (const p of [first.profile, reloaded.profile]) {
       const c1 = p.cards.find((c) => c.id === "C1");
-      expect(c1?.results).toBe("Mobile bounce fell to 18%. Also won an internal design award.");
+      expect(c1?.highlights[1]).toBe("Mobile bounce fell to 18%. Also won an internal design award.");
       expect(c1?.extra).toEqual({ Client: "Example Electric (regional utility)" });
       expect(p.extraSections).toEqual([
         {
@@ -155,33 +154,28 @@ describe("hand edits survive reload", () => {
       "### c2 - A card with a lowercase id",
       "",
       "  ",
-      "- situation: typed without bold   ",
-      "* **Actions**: colon outside the bold",
-      "- **RESULTS:** shouting",
-      "- Skills: a, b ,c",
+      "- highlights: typed without bold   ",
+      "* **Years**: colon outside the bold",
+      "- **SKILLS:** a, b ,c",
       "- Excluded: YES",
       "",
       "## PREFERENCES:",
-      "- **Location:** Denver",
-      "- **Seniority:** junior (Inferred)",
-      "- location: Boulder",
+      "- **salary FLOOR:** 80k",
     ].join("\r\n");
     const { profile, warnings } = parseProfile(md);
     expect(profile.cards).toEqual([
       {
         id: "C2",
         title: "A card with a lowercase id",
-        situation: "typed without bold",
-        actions: "colon outside the bold",
-        results: "shouting",
+        years: "colon outside the bold",
+        highlights: ["typed without bold"],
         skills: ["a", "b", "c"],
         excluded: true,
         extra: {},
       },
     ]);
-    expect(profile.preferences.location).toEqual({ value: "Boulder", source: "stated" });
-    expect(profile.preferences.seniority).toEqual({ value: "junior", source: "inferred" });
-    expect(warnings).toEqual(['Preferences: duplicate "location"; the last one wins.']);
+    expect(profile.preferences.other).toEqual([{ key: "salary FLOOR", value: "80k" }]);
+    expect(warnings).toEqual([]);
   });
 });
 
@@ -214,9 +208,9 @@ describe("tolerant parsing", () => {
   });
 
   it("fills a card with missing fields sensibly", () => {
-    const { profile, warnings } = parseProfile("## Experience Cards\n\n### C1: Only a title\n- **Situation:** something");
+    const { profile, warnings } = parseProfile("## Experience Cards\n\n### C1: Only a title\n- **Skills:** something");
     expect(profile.cards).toEqual([
-      { id: "C1", title: "Only a title", situation: "something", actions: "", results: "", skills: [], excluded: false, extra: {} },
+      { id: "C1", title: "Only a title", highlights: [], skills: ["something"], excluded: false, extra: {} },
     ]);
     expect(warnings).toEqual([]);
   });
@@ -293,14 +287,14 @@ describe("tolerant parsing", () => {
       "This line is under the section but not under a card.",
       "### C1: Title",
       "A sentence under the card before any key.",
-      "- **Situation:** s",
-      "  continued situation",
+      "- **Highlights:** s",
+      "  continued highlight",
       "## Skills",
       "some stray text under skills",
     ].join("\n");
     const { profile, warnings } = parseProfile(md);
     expect(profile.cards[0].extra).toEqual({ Notes: "A sentence under the card before any key." });
-    expect(profile.cards[0].situation).toBe("s\ncontinued situation");
+    expect(profile.cards[0].highlights).toEqual(["s continued highlight"]);
     expect(profile.sessionNotes).toBe(
       "This line is under the section but not under a card.\n\nsome stray text under skills",
     );
@@ -314,7 +308,7 @@ describe("tolerant parsing", () => {
     const p: Profile = {
       ...emptyProfile(),
       cards: [
-        { id: "C1", title: "T", situation: "", actions: "", results: "", skills: ["Python, R", "SQL"], excluded: false, extra: {} },
+        { id: "C1", title: "T", highlights: ["Built models in Python, R and SQL", "**Bold:** a, b, c"], skills: ["Python, R", "SQL"], excluded: false, extra: {} },
       ],
       fields: [
         { id: "F1", name: "N", status: "unsure", explored: true, move: "retraining", sector: "", summary: "", chips: [], evidence: [], fit: "line one\nline two", uncertain: "", sources: ["https://a.example/x,y", "https://b.example"], extra: {} },
@@ -343,7 +337,7 @@ describe("tolerant parsing", () => {
       "## Preferences",
       "",
       unterminatedBold,
-      `- **Location:** ${longSpaceRun}`,
+      `- **Salary floor:** ${longSpaceRun}`,
       "",
       "## Session Notes",
       "",
@@ -355,7 +349,7 @@ describe("tolerant parsing", () => {
     const { profile } = parseProfile(md);
     const elapsed = performance.now() - started;
 
-    expect(profile.preferences.location?.value).toContain("x");
+    expect(profile.preferences.other[0]?.value).toContain("x");
     expect(elapsed).toBeLessThan(500);
   });
 });
@@ -422,53 +416,59 @@ describe("exploration-first keys", () => {
   });
 });
 
+describe("card highlights", () => {
+  it("round-trips highlights with commas and bold text, one per line, never split", () => {
+    const p = upsertCard(emptyProfile(), {
+      title: "Producer, Studio",
+      highlights: ["Planned shoots, interviewed farmers, and edited 8 episodes", "**Impact:** 1.2M views; licensed"],
+      skills: ["field production"],
+      excluded: false,
+      extra: {},
+    });
+    const md = serializeProfile(p);
+    expect(md).toContain(
+      "- **Highlights:**\n  - Planned shoots, interviewed farmers, and edited 8 episodes\n  - **Impact:** 1.2M views; licensed\n- **Skills:**",
+    );
+    const again = parseProfile(md);
+    expect(again.warnings).toEqual([]);
+    expect(again.profile).toEqual(p);
+    expect(serializeProfile(again.profile)).toBe(md);
+  });
+
+  it("activeCardSkills leaves out a removed skill, case-insensitively", () => {
+    const p = upsertCard(emptyProfile(), { title: "T", highlights: ["x"], skills: ["Editing", "grading"], excluded: false, extra: {} });
+    const card = p.cards[0]!;
+    expect(activeCardSkills(p, card)).toEqual(["Editing", "grading"]);
+    expect(activeCardSkills({ ...p, skills: { ...p.skills, excluded: ["editing"] } }, card)).toEqual(["grading"]);
+  });
+});
+
 describe("climate interests", () => {
   it("reads the bullet-list form the header documents", () => {
     const { profile, warnings } = parseProfile(
       ["## Preferences", "", "- **Climate interests:**", "  - grid", "  - storage"].join("\n"),
     );
     expect(warnings).toEqual([]);
-    expect(profile.preferences.climateInterests).toEqual({
-      values: ["grid", "storage"],
-      source: "stated",
-    });
-  });
-
-  it("reads the bullet-list form with an (inferred) tag on the label line", () => {
-    const { profile } = parseProfile(
-      ["## Preferences", "", "- **Climate interests:** (inferred)", "  - grid", "  - storage"].join("\n"),
-    );
-    expect(profile.preferences.climateInterests).toEqual({
-      values: ["grid", "storage"],
-      source: "inferred",
-    });
+    expect(profile.preferences.climateInterests).toEqual(["grid", "storage"]);
   });
 
   it("still reads the inline comma form", () => {
     const { profile } = parseProfile(
-      ["## Preferences", "", "- **Climate interests:** grid, storage (inferred)"].join("\n"),
+      ["## Preferences", "", "- **Climate interests:** grid, storage"].join("\n"),
     );
-    expect(profile.preferences.climateInterests).toEqual({
-      values: ["grid", "storage"],
-      source: "inferred",
-    });
+    expect(profile.preferences.climateInterests).toEqual(["grid", "storage"]);
   });
 
   it("round-trips an interest that contains a comma", () => {
-    for (const source of ["stated", "inferred"] as const) {
-      const p: Profile = {
-        ...emptyProfile(),
-        preferences: {
-          other: [],
-          climateInterests: { values: ["carbon capture, utilization and storage", "grid"], source },
-        },
-      };
-      const md = serializeProfile(p);
-      const again = parseProfile(md);
-      expect(again.warnings).toEqual([]);
-      expect(again.profile).toEqual(p);
-      expect(serializeProfile(again.profile)).toBe(md);
-    }
+    const p: Profile = {
+      ...emptyProfile(),
+      preferences: { other: [], climateInterests: ["carbon capture, utilization and storage", "grid"] },
+    };
+    const md = serializeProfile(p);
+    const again = parseProfile(md);
+    expect(again.warnings).toEqual([]);
+    expect(again.profile).toEqual(p);
+    expect(serializeProfile(again.profile)).toBe(md);
   });
 });
 
@@ -574,7 +574,7 @@ describe("helpers", () => {
   });
 
   it("upsert assigns an ID to new items and replaces existing ones in place", () => {
-    const added = upsertCard(base, { title: "New", situation: "", actions: "", results: "", skills: [], excluded: false, extra: {} });
+    const added = upsertCard(base, { title: "New", highlights: [], skills: [], excluded: false, extra: {} });
     expect(added.cards.map((c) => c.id)).toEqual(["C1", "C2", "C3", "C4"]);
     const replaced = upsertCard(added, { ...added.cards[0], title: "Renamed" });
     expect(replaced.cards.map((c) => c.title)[0]).toBe("Renamed");
@@ -643,16 +643,11 @@ describe("helpers", () => {
     expect(citedCardIds("")).toEqual([]);
   });
 
-  it("preferences: missing keys and setters", () => {
-    expect(missingPreferences(emptyProfile())).toEqual(["location", "workMode", "seniority", "retrainingAppetite", "climateInterests"]);
-    expect(missingPreferences(base)).toEqual([]);
-    const p = setPreference(setPreference(base, "location", "Seattle", "inferred"), "seniority", undefined);
-    expect(p.preferences.location).toEqual({ value: "Seattle", source: "inferred" });
-    expect(p.preferences.seniority).toBeUndefined();
-    expect(missingPreferences(p)).toEqual(["seniority"]);
-    expect(setClimateInterests(p, [" grid ", ""]).preferences.climateInterests).toEqual({ values: ["grid"], source: "stated" });
-    expect(missingPreferences(setClimateInterests(p, [])) ).toEqual(["seniority", "climateInterests"]);
-    expect(serializeProfile(p)).toContain("- **Location:** Seattle (inferred)");
+  it("setClimateInterests trims, drops blanks and serializes", () => {
+    const p = setClimateInterests(base, [" grid ", ""]);
+    expect(p.preferences.climateInterests).toEqual(["grid"]);
+    expect(serializeProfile(p)).toContain("- **Climate interests:** grid");
+    expect(setClimateInterests(p, []).preferences.climateInterests).toEqual([]);
   });
 
   it("setRoleSelected and rolesForField", () => {
@@ -672,20 +667,6 @@ describe("helpers", () => {
     expect(q?.status).toBe(base.queries[0].status);
     expect(q?.reason).toBe(base.queries[0].reason);
     expect(setQueryText(base, "Q99", "x")).toEqual(base);
-  });
-
-  it("addOtherPreference appends, replaces case-insensitively, removes on empty, and serializes", () => {
-    const p1 = addOtherPreference(base, "Content mix", "video only");
-    expect(p1.preferences.other.at(-1)).toEqual({ key: "Content mix", value: "video only", source: "stated" });
-    const p2 = addOtherPreference(p1, "content MIX", "happy to write too", "inferred");
-    expect(p2.preferences.other.filter((o) => o.key.toLowerCase() === "content mix")).toEqual([
-      { key: "content MIX", value: "happy to write too", source: "inferred" },
-    ]);
-    expect(p2.preferences.other).toHaveLength(p1.preferences.other.length);
-    expect(addOtherPreference(p2, "Content mix", "").preferences.other).toHaveLength(base.preferences.other.length);
-    expect(addOtherPreference(base, "  ", "x")).toEqual(base);
-    const again = parseProfile(serializeProfile(p1)).profile;
-    expect(again.preferences.other).toEqual(p1.preferences.other);
   });
 
   it("normalizeProfile equals parse(serialize(p))", () => {
@@ -717,12 +698,11 @@ describe("inputs: what the person typed (technical-plan.md D56)", () => {
     "last line",
   ];
   const RESUME = TYPED_LINES.join("\n");
-  const NOTES = "Remote only.\n\n### Resume\n- **Location:** not a preference";
 
   it("round-trips hostile text as typed: CRLF in, LF out, nothing read as structure", () => {
     const crlf = `\r\n\r\n${TYPED_LINES.join("\r\n")}  \r\n\r\n`;
-    const p = setInputs(emptyProfile(), { resume: crlf, notes: NOTES });
-    expect(p.inputs).toEqual({ resume: RESUME, notes: NOTES, extra: {} });
+    const p = setResumeInput(emptyProfile(), crlf);
+    expect(p.inputs).toEqual({ resume: RESUME, extra: {} });
 
     const md = serializeProfile(p);
     const back = parseProfile(md);
@@ -730,23 +710,23 @@ describe("inputs: what the person typed (technical-plan.md D56)", () => {
     // Deep-equal to an empty profile plus the inputs: no card, key, note or section came out of the text.
     expect(back.profile).toEqual(p);
     expect(back.profile.inputs.resume).toBe(RESUME);
-    expect(back.profile.inputs.notes).toBe(NOTES);
     expect(serializeProfile(back.profile)).toBe(md);
     expect(() => ProfileSchema.parse(back.profile)).not.toThrow();
   });
 
   it("a profile.md with CRLF line endings reads the same", () => {
-    const md = serializeProfile(setInputs(emptyProfile(), { resume: RESUME, notes: NOTES }));
+    const md = serializeProfile(setResumeInput(emptyProfile(), RESUME));
     const back = parseProfile(md.replace(/\n/g, "\r\n"));
     expect(back.warnings).toEqual([]);
-    expect(back.profile.inputs).toEqual({ resume: RESUME, notes: NOTES, extra: {} });
+    expect(back.profile.inputs).toEqual({ resume: RESUME, extra: {} });
     expect(serializeProfile(back.profile)).toBe(md);
   });
 
   it("writes each line as a quote, a blank line as a bare >, and leaves an empty input out", () => {
-    const md = serializeProfile(setInputs(emptyProfile(), { resume: "a\n\n> b\n## Skills", notes: "  " }));
+    const md = serializeProfile(setResumeInput(emptyProfile(), "a\n\n> b\n## Skills"));
     expect(md).toContain("## Queries\n\n## Inputs\n\n### Resume\n> a\n>\n> > b\n> ## Skills\n\n## Session Notes\n");
     expect(md).not.toContain("### Notes");
+    expect(serializeProfile(setResumeInput(emptyProfile(), "  "))).toContain("## Inputs\n\n## Session Notes\n");
     expect(serializeProfile(emptyProfile())).toContain("## Queries\n\n## Inputs\n\n## Session Notes\n");
     expect(parseProfile(serializeProfile(emptyProfile())).profile).toEqual(emptyProfile());
   });
@@ -759,30 +739,31 @@ describe("inputs: what the person typed (technical-plan.md D56)", () => {
   it("sits beside a full profile without changing the rest of it", () => {
     for (const name of FIXTURES) {
       const base = parseProfile(fixture(name)).profile;
-      const typed = setInputs(base, { resume: RESUME, notes: NOTES });
+      const typed = setResumeInput(base, RESUME);
       const back = parseProfile(serializeProfile(typed));
       expect(back.warnings).toEqual([]);
       expect(back.profile).toEqual(typed);
-      expect(serializeProfile(setInputs(back.profile, { resume: "", notes: "" }))).toBe(fixture(name));
+      expect(serializeProfile(setResumeInput(back.profile, ""))).toBe(fixture(name));
     }
   });
 
-  it("keeps an unknown ### block through a round trip, and setInputs leaves it alone", () => {
-    const md = serializeProfile(setInputs(emptyProfile(), { resume: "r", notes: "n" })).replace(
+  it("keeps an unknown ### block, a Notes block included, through a round trip, and setResumeInput leaves it alone", () => {
+    const md = serializeProfile(setResumeInput(emptyProfile(), "r")).replace(
       "## Session Notes",
-      "### Cover letter\n> Dear team,\n>\n> ### C9: not a card\n\n### Empty one\n\n## Session Notes",
+      "### Cover letter\n> Dear team,\n>\n> ### C9: not a card\n\n### Empty one\n\n### Notes\n> Remote only.\n\n## Session Notes",
     );
     const first = parseProfile(md);
     expect(first.warnings).toEqual([]);
     expect(first.profile.inputs.extra).toEqual({
       "Cover letter": "Dear team,\n\n### C9: not a card",
       "Empty one": "",
+      Notes: "Remote only.",
     });
     expect(first.profile.cards).toEqual([]);
     expect(serializeProfile(first.profile)).toBe(md);
 
-    const retyped = setInputs(first.profile, { resume: "", notes: "new" });
-    expect(retyped.inputs).toEqual({ resume: "", notes: "new", extra: first.profile.inputs.extra });
+    const retyped = setResumeInput(first.profile, "new");
+    expect(retyped.inputs).toEqual({ resume: "new", extra: first.profile.inputs.extra });
   });
 
   it("keeps a hand-edited, unquoted line as text, with a warning, and never as structure", () => {
@@ -799,7 +780,7 @@ describe("inputs: what the person typed (technical-plan.md D56)", () => {
       "",
       "plain",
       "### C1: not a card",
-      "- **Situation:** still text",
+      "- **Highlights:** still text",
       "",
       "## Session Notes",
       "",
@@ -809,8 +790,7 @@ describe("inputs: what the person typed (technical-plan.md D56)", () => {
     const { profile, warnings } = parseProfile(md);
     expect(profile.inputs).toEqual({
       resume: "loose line\nquoted\n- **Skills:** not a key\n#### not a heading\n\nplain",
-      notes: "",
-      extra: { "C1: not a card": "- **Situation:** still text" },
+      extra: { "C1: not a card": "- **Highlights:** still text" },
     });
     expect({ ...profile, inputs: emptyProfile().inputs }).toEqual({ ...emptyProfile(), sessionNotes: "kept" });
     expect(warnings).toHaveLength(4);
@@ -833,7 +813,7 @@ describe("inputs: what the person typed (technical-plan.md D56)", () => {
 
   it("serializeProfileForPrompt is the same text without the section", () => {
     const base = parseProfile(fixture("videographer")).profile;
-    const typed = setInputs(base, { resume: RESUME, notes: NOTES });
+    const typed = setResumeInput(base, RESUME);
     const forPrompt = serializeProfileForPrompt(typed);
     expect(forPrompt).toBe(serializeProfile(base).replace("## Inputs\n\n", ""));
     expect(forPrompt).not.toContain("Dana Example");

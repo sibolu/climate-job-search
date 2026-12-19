@@ -13,44 +13,43 @@ import { useRouter } from "next/navigation";
 
 import type { SessionState, StepName, TurnInput } from "@/lib/session";
 import { clearSession, buildTurnRequest, loadSession, saveSession, startOver } from "@/lib/session";
-import { toggleClimateInterest } from "@/lib/elicit";
+import { toggleClimateInterest } from "@/lib/climate-areas";
 import type { Card, Profile } from "@/lib/profile";
 import {
+  activeCards,
   parseProfile,
   serializeProfile,
   setCardExcluded,
   setRoleSelected,
-  upsertCard,
 } from "@/lib/profile";
 import type { LogLine, NavStep, View } from "@/lib/screens";
 import {
   FIND_ROLES_PILL,
+  NO_EXPERIENCE_TEXT,
   appendLogLines,
-  composeStartText,
   currentScreen,
   formatElapsed,
   hasLiveQueries,
   navStepFor,
-  resumeView,
 } from "@/lib/screens";
 import { TURN_DROPPED_TEXT, sendTurn } from "@/lib/turn-stream";
 import {
   applyTurnResponse,
   buildSelectedRolesTurnInput,
-  nextStep,
-  recordStartInputs,
+  recordResume,
   rejectProfileSkill,
   restoreProfileSkill,
+  saveCardEdit,
 } from "@/lib/workspace";
 
 import Header from "./Header";
-import Highlights from "./Highlights";
 import Pending from "./Pending";
 import ProfileDrawer from "./ProfileDrawer";
 import ResumeScreen from "./ResumeScreen";
 import RoleBoard from "./RoleBoard";
 import { saveSessionExport } from "./save-file";
 import Searches from "./Searches";
+import SkillsExperience from "./SkillsExperience";
 
 /**
  * Wall clock, read through a module-level helper: the turn runner is not a
@@ -60,6 +59,17 @@ import Searches from "./Searches";
 function nowMs(): number {
   return Date.now();
 }
+
+/** One request in a run. */
+interface Turn {
+  step: StepName;
+  input: TurnInput;
+}
+
+/** A finished run; on failure `state` holds whatever its earlier turns landed. */
+type RunResult = { ok: true } | { ok: false; state: SessionState };
+
+const DISCOVER_TURN: Turn = { step: "discover", input: { kind: "message", content: FIND_ROLES_PILL.value } };
 
 export interface AppShellProps {
   /** The test-version marker from `testVersionLabel`, read on the server (D75). */
@@ -76,9 +86,12 @@ export default function AppShell({ testVersion }: AppShellProps) {
   const [errorText, setErrorText] = useState<string | undefined>(undefined);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [view, setView] = useState<View | undefined>(undefined);
+  const [goal, setGoal] = useState<NavStep>("roles");
   const [copiedAt, setCopiedAt] = useState<Record<string, number>>({});
   const [now, setNow] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
+  const mainRef = useRef<HTMLDivElement | null>(null);
+  const shownScreen = useRef<string | undefined>(undefined);
 
   // `localStorage` is read after mount so the server and first client render
   // agree (Next 16 hydration).
@@ -136,68 +149,79 @@ export default function AppShell({ testVersion }: AppShellProps) {
   }
 
   /**
-   * Sends one turn. Resolves true when the turn landed without an error.
-   * `from` is a session written just before the turn (the Start inputs,
-   * technical-plan.md D56): it is saved and sent instead of the React state,
-   * which has not caught up yet, so the response does not wipe it.
+   * Runs one or more turns back to back as a single wait: one clock, one log,
+   * one abort controller, and one screen (`goalStep`) at the end. Each turn
+   * starts from the session the one before it returned, which is saved as it
+   * lands, so a later failure keeps the earlier work. `from` is the session to
+   * start with (the pasted resume has just been written to it,
+   * technical-plan.md D56). Returns undefined when nothing ran or the run was
+   * cancelled.
    */
-  async function runTurn(step: StepName, input: TurnInput, from?: SessionState): Promise<boolean> {
-    const base = from ?? state;
-    if (base === null || busy) return false;
-    if (from !== undefined && from !== state) persist(from);
-    const turnStartedAt = nowMs();
+  async function run(goalStep: NavStep, turns: readonly Turn[], from: SessionState): Promise<RunResult | undefined> {
+    if (busy) return undefined;
+    const runStartedAt = nowMs();
     const controller = new AbortController();
     abortRef.current = controller;
+    persist(from);
+    setGoal(goalStep);
     setBusy(true);
     setErrorText(undefined);
     setLog([]);
-    setStartedAt(turnStartedAt);
+    setStartedAt(runStartedAt);
 
-    const request = buildTurnRequest(base, step, input);
-    const result = await sendTurn(request, { signal: controller.signal });
-    if (!result.ok) {
-      if (controller.signal.aborted) return false;
-      setBusy(false);
-      abortRef.current = null;
-      if (result.kind === "unauthorized") {
-        router.push("/enter");
-        return false;
-      }
-      setErrorText(result.message);
-      return false;
-    }
-
+    let session = from;
     let failed: string | undefined;
-    let answered = false;
-    try {
-      for await (const event of result.events) {
-        if (event.type === "delta") {
-          setLog((lines) => appendLogLines(lines, event.text, nowMs() - turnStartedAt));
-        } else if (event.type === "error") {
-          failed = event.message;
-        } else if (event.type === "final") {
-          answered = true;
-          const response = event.response;
-          setState((current) => {
-            if (current === null) return current;
-            const next = applyTurnResponse(current, response);
-            saveSession(next);
-            return next;
-          });
+    for (const turn of turns) {
+      const result = await sendTurn(buildTurnRequest(session, turn.step, turn.input), { signal: controller.signal });
+      if (controller.signal.aborted) return undefined;
+      if (!result.ok) {
+        if (result.kind === "unauthorized") {
+          abortRef.current = null;
+          setBusy(false);
+          router.push("/enter");
+          return undefined;
         }
+        failed = result.message;
+        break;
       }
-    } catch {
-      failed = TURN_DROPPED_TEXT;
+
+      let answered = false;
+      try {
+        for await (const event of result.events) {
+          if (event.type === "delta") {
+            setLog((lines) => appendLogLines(lines, event.text, nowMs() - runStartedAt));
+          } else if (event.type === "error") {
+            failed = event.message;
+          } else if (event.type === "final") {
+            answered = true;
+            session = applyTurnResponse(session, event.response);
+          }
+        }
+      } catch {
+        failed = TURN_DROPPED_TEXT;
+      }
+      // "Start over" cancelled this run and has already reset the screen.
+      if (controller.signal.aborted) return undefined;
+      // A stream that closes with neither a final nor an error line (a cut at
+      // maxDuration, a proxy closing the body) is a failed turn, not a success.
+      if (failed === undefined && !answered) failed = TURN_DROPPED_TEXT;
+      if (answered) persist(session);
+      // Only reading the resume can find no experience; a later turn after
+      // every card was left out is still a success.
+      if (
+        failed === undefined &&
+        turn.step === "cards" &&
+        activeCards(parseProfile(session.profileMd).profile).length === 0
+      ) {
+        failed = NO_EXPERIENCE_TEXT;
+      }
+      if (failed !== undefined) break;
     }
-    // "Start over" cancelled this turn and has already reset the screen.
-    if (controller.signal.aborted) return false;
-    // A stream that closes with neither a final nor an error line (a cut at
-    // maxDuration, a proxy closing the body) is a failed turn, not a success.
-    if (failed === undefined && !answered) failed = TURN_DROPPED_TEXT;
+
+    abortRef.current = null;
     setErrorText(failed);
     setBusy(false);
-    abortRef.current = null;
-    return failed === undefined;
+    return failed === undefined ? { ok: true } : { ok: false, state: session };
   }
 
   const profileMd = state?.profileMd ?? "";
@@ -208,28 +232,44 @@ export default function AppShell({ testVersion }: AppShellProps) {
     hasFields: profile.fields.length > 0,
     hasQueries: hasLiveQueries(profile),
     busy,
+    goal,
     view,
   };
   const screen = currentScreen(screenInput);
   // The post-turn assistant message is stored but never shown: there is no
   // rail to show it in, and the screens say what happened (technical-plan.md D49).
 
-  // What was typed is kept in the profile before the turn goes out, so a
-  // failed read keeps it (technical-plan.md D56); the cards step still reads
-  // the message.
-  async function onStart(resume: string, notes: string) {
-    if (state === null || busy) return;
-    const recorded = recordStartInputs(state, resume, notes);
-    const step = nextStep(profile, { source: "paste" });
-    const content = composeStartText(resume, notes);
-    const ok = await runTurn(step, { kind: "message", content }, recorded);
-    if (ok) setView("highlights");
+  // A new screen starts at its top with focus on it, so a keyboard or screen
+  // reader user is not left on a button that no longer exists.
+  useEffect(() => {
+    const previous = shownScreen.current;
+    shownScreen.current = screen;
+    if (previous === undefined || previous === screen) return;
+    mainRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [screen]);
+
+  /**
+   * Reads the pasted resume and goes on to `goalStep`: straight to climate
+   * roles, or to Skills & experience for someone who wants to check first
+   * (decisions.md 2026-12-17-default-1). The paste is kept in the profile
+   * before the run, so a failed read keeps it (technical-plan.md D56). If the
+   * resume was read but finding roles failed, the person lands on Skills &
+   * experience, whose button tries again.
+   */
+  async function onReadResume(resume: string, goalStep: "experience" | "roles") {
+    if (state === null) return;
+    const read: Turn = { step: "cards", input: { kind: "message", content: resume.trim() } };
+    const turns = goalStep === "roles" ? [read, DISCOVER_TURN] : [read];
+    const result = await run(goalStep, turns, recordResume(state, resume));
+    if (result !== undefined) setView(result.ok ? goalStep : "experience");
   }
 
   // Discovery never auto-starts: the person presses "Find climate roles" (D38).
   async function onFindRoles() {
-    const ok = await runTurn("discover", { kind: "message", content: FIND_ROLES_PILL.value });
-    if (ok) setView("roles");
+    if (state === null) return;
+    const result = await run("roles", [DISCOVER_TURN], state);
+    if (result?.ok) setView("roles");
   }
 
   function onNavigate(step: NavStep) {
@@ -240,8 +280,9 @@ export default function AppShell({ testVersion }: AppShellProps) {
   // One turn writes a search for every ticked role and replaces a role's
   // untried one (technical-plan.md D47).
   async function writeSearches() {
-    const ok = await runTurn("queries", buildSelectedRolesTurnInput());
-    if (ok) setView("searches");
+    if (state === null) return;
+    const result = await run("searches", [{ step: "queries", input: buildSelectedRolesTurnInput() }], state);
+    if (result?.ok) setView("searches");
   }
 
   /**
@@ -266,7 +307,7 @@ export default function AppShell({ testVersion }: AppShellProps) {
       <div className="cc-shell">
         <Header
           input={screenInput}
-          current={navStepFor(screen)}
+          current={navStepFor(screen, goal)}
           profileOpen={drawerOpen}
           onNavigate={onNavigate}
           onToggleProfile={() => setDrawerOpen((open) => !open)}
@@ -285,7 +326,7 @@ export default function AppShell({ testVersion }: AppShellProps) {
           />
         ) : null}
         <div className="cc-body">
-          <div className="cc-main">
+          <div className="cc-main" ref={mainRef} tabIndex={-1}>
             {errorText !== undefined || parsed.warnings.length > 0 ? (
               <div className="cc-banner" role="alert">
                 {errorText !== undefined ? <p>{errorText}</p> : null}
@@ -296,11 +337,14 @@ export default function AppShell({ testVersion }: AppShellProps) {
             ) : null}
             {screen === "resume" ? (
               <ResumeScreen
-                // Remount once the stored session loads, so the boxes start from it.
+                // Remount once the stored session loads, so the box starts from it.
                 key={state === null ? "loading" : "loaded"}
-                view={resumeView(profile)}
-                busy={busy}
-                onStart={(resume, notes) => void onStart(resume, notes)}
+                profile={profile}
+                onToggleInterest={(area) => writeProfile((p) => toggleClimateInterest(p, area))}
+                onReadAndFindRoles={(resume) => void onReadResume(resume, "roles")}
+                onReadAndReview={(resume) => void onReadResume(resume, "experience")}
+                onFindRoles={() => void onFindRoles()}
+                onReview={() => setView("experience")}
                 onOpenProfile={() => setDrawerOpen(true)}
                 onDownloadProfile={() => {
                   if (state !== null) saveSessionExport(state);
@@ -308,16 +352,15 @@ export default function AppShell({ testVersion }: AppShellProps) {
                 onStartOver={onStartOver}
               />
             ) : null}
-            {screen === "highlights" ? (
-              <Highlights
+            {screen === "experience" ? (
+              <SkillsExperience
                 profile={profile}
                 onExclude={(cardId, excluded) =>
                   writeProfile((p) => setCardExcluded(p, cardId, excluded))
                 }
-                onEditCard={(card: Card) => writeProfile((p) => upsertCard(p, card))}
+                onEditCard={(card: Card) => writeSession((s) => saveCardEdit(s, card))}
                 onRemoveSkill={(skill) => writeSession((s) => rejectProfileSkill(s, skill))}
                 onRestoreSkill={(skill) => writeSession((s) => restoreProfileSkill(s, skill))}
-                onToggleInterest={(area) => writeProfile((p) => toggleClimateInterest(p, area))}
                 onFindRoles={() => void onFindRoles()}
               />
             ) : null}
@@ -329,6 +372,7 @@ export default function AppShell({ testVersion }: AppShellProps) {
                   writeProfile((p) => setRoleSelected(p, roleId, selected))
                 }
                 onWriteSearches={() => void writeSearches()}
+                onRefine={() => setView("experience")}
               />
             ) : null}
             {screen === "searches" ? (

@@ -65,7 +65,7 @@ import {
   hasLevelWord,
   hasUrl,
 } from "../src/lib/discover";
-import { CLIMATE_AREAS, toggleClimateInterest } from "../src/lib/elicit";
+import { CLIMATE_AREAS, toggleClimateInterest } from "../src/lib/climate-areas";
 import { llm } from "../src/lib/llm";
 import { parseProfile, serializeProfile, setClimateInterests } from "../src/lib/profile";
 import { newSessionId } from "../src/lib/session";

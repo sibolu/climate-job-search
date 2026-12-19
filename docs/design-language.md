@@ -2,10 +2,12 @@
 
 How this product talks and how its screens are arranged. Read this before
 changing anything in `src/components/shell/` or any user-facing string.
+What each page is trying to get a person to do is in
+[user-experience.md](user-experience.md); read that page's section too.
 
 The visual tokens (colour, type, radius, shadow) are **not** here: they are
-decided in the handoff README in `docs/design_handoff_climate_career_exploration/`
-and implemented as CSS variables in `src/app/globals.css`. Layout decisions
+decided in the handoff README in
+`docs/archive/design_handoff_climate_career_exploration/` and implemented as CSS variables in `src/app/globals.css`. Layout decisions
 are numbered in `docs/technical-plan.md` §5 (D37, D42, D49–D51). This file is
 the layer above both: the principles that let a contributor judge a new
 screen or sentence without a spec.
@@ -18,7 +20,9 @@ Open questions are listed at the end rather than resolved by guesswork.
 Sources so far: the first-run copy session (2026-11-19) and the end-to-end
 walkthrough notes (2026-11-19). The walkthrough's concrete change list was
 applied in PLAN.md steps 2b.14–2b.18; this file keeps only the rules it
-revealed.
+revealed. Principles 15–19 and the rewrite of 8 come from a UX design
+consultation and the first testers (2026-12-17, Phase 2k): a handful of
+people, so strong hints and not measurements.
 
 ## Who reads the screen, and how they arrive
 
@@ -87,7 +91,7 @@ promise an output before the step that unlocks it.
 - Rejected: *See climate fields… and the searches to run on job boards.*
   Skips the step where the reader picks fields and roles.
 - Accepted: *Explore the climate fields that could most use your skills, pick
-  the ones that interest you, and get searches to run on job boards.*
+  the roles that interest you, and get searches to run on LinkedIn.*
 
 ### 5. Leave room for discovery
 
@@ -95,7 +99,7 @@ The product is for exploration as much as matching. Copy and controls should
 invite the reader to find fields they had not considered and to follow their
 interest, not only to confirm a fit.
 
-- Example: *pick the ones that interest you* was added to the lead for this
+- Example: *pick the roles that interest you* was added to the lead for this
   reason.
 - Example: the interest question is multi-select. A reader can plausibly
   care about more than one area, and a single choice would force a false
@@ -120,18 +124,24 @@ when a familiar one exists, and prefer the plain phrase over the clever one.
 - Rejected: *Your expertise*. Accepted: *Skills*, which also matches the
   *Highlights* heading in register.
 - Rejected: *Draws on*. Accepted: *Based on*.
+- Rejected: *Highlights* as the name of a screen; nobody knows what is on it.
+  Accepted: *Skills & experience*, the words a resume uses.
 
-### 8. Explain the mechanism once, where it matters; never explain the obvious
+### 8. Say what to do and what it gets them, not how the system works
 
-Say how a section feeds the result when the reader would otherwise not know
-(how Highlights and Skills each shape the suggested fields). Do not explain
-what any reader infers on their own (that an excluded item is not used).
+Every screen makes the next action obvious and gives the reader a reason to
+take it: the benefit to them, in their terms. How a section feeds the model
+is our concern. Do not explain what any reader infers on their own (that a
+removed item is not used).
 
-- Accepted: one sentence on the Highlights screen on how Highlights differ
-  from Skills in generating fields. As built (2b.15): *Every suggested field
-  and role is tied to at least one highlight. Skills sum up what you know
-  across them and shape your searches.*
-- Rejected: a note that excluded skills or highlights are not used.
+- Rejected: *Every suggested field and role is tied to at least one
+  highlight. Skills sum up what you know across them and shape your
+  searches.* It explains the machinery and asks for nothing.
+- Accepted: *Edit or remove anything that's off. The better this matches
+  you, the more relevant your climate roles will be.*
+- Accepted: *Not quite you? Refine your skills and experience to get closer
+  matches.*
+- Rejected: a note that excluded skills or experiences are not used.
 
 ### 9. Reassure about reversibility, not about duration
 
@@ -201,6 +211,68 @@ even an empty slot (technical-plan.md D75).
 - Accepted: *Test version*, styled like the Alpha badge but amber so the two
   are not read as one.
 
+### 15. Standard web and mobile behaviour is a default, not polish
+
+A screen is not done until it works the way people already expect, for
+everyone, on any device. This is the floor, checked on every change:
+
+- **Contrast:** text at least 4.5:1 on its background; the edge of anything
+  you press or type in at least 3:1. Use the tokens in `globals.css`, which
+  meet this, and do not fade text with `opacity`.
+- **Pointer, keyboard, touch:** everything that can be pressed answers hover
+  and shows a focus ring, and nothing else does. Touch targets are at least
+  44px for buttons.
+- **State never by colour alone:** a picked area also gets a tick and a
+  heavier edge.
+- **Phones:** no sideways scrolling; buttons wrap rather than shrink.
+- **Structure:** one `h1` per screen, headings in order, focus moves to the
+  new screen when the screen changes.
+- **Do not grey out the main button without a word.** Let it be pressed and
+  say what is missing. *Rejected:* a pale, disabled *Start* before anything
+  was pasted. *Accepted:* *Paste your resume or bio first.*
+
+Departing from this is allowed with a reason: flag it to the user first and
+record it in user-experience.md.
+
+### 16. People's own words are theirs
+
+Show what a person wrote the way they wrote it. They chose those words with
+care, and a paraphrase reads as a correction. The assistant writes only what
+is new (the skills it infers, the fields, the reasons), and code makes sure
+of it rather than a prompt (`verbatimSlice` in `cards.ts`).
+
+- Rejected: a resume bullet retold as *Situation / Action / Result*.
+- Accepted: the bullet itself, under *In your own words, from your resume.*
+
+### 17. Never ask for what we cannot honour
+
+Every question is a promise that the answer will change something. Ask only
+for what the next step reliably uses, and leave to other tools what they
+already do well. The rare exception is collecting input for a future
+feature: it needs the user's explicit approval and says on screen that it
+has no effect yet. The same goes for guessing: do not infer a preference
+nobody was asked for.
+
+- Rejected: *What else should shape your results? Where you want to work…*
+  Location and remote are LinkedIn filters people already know how to use.
+
+### 18. Show results first; refining is optional
+
+Get people to something worth reacting to before asking them to check our
+work. A review step is offered beside the main action, never in front of it,
+and stays one click away from the results.
+
+- Rejected: a compulsory stop to review skills. Hardly anyone edited.
+- Accepted: *Find climate roles* as the main button, *Review my skills
+  first* beside it.
+
+### 19. State limits plainly
+
+Say what we are unsure of next to the suggestion it applies to. Testers
+trusted the roles more for it.
+
+- Accepted: *Not sure yet:* under a field's summary.
+
 ## Voice
 
 - Second person, present tense. "Your experience", "pick", "explore".
@@ -215,7 +287,9 @@ even an empty slot (technical-plan.md D75).
 
 ## Density and structure
 
-- One primary action per screen. Status that the button already carries is
+- One primary action per screen, the only solid green button. An alternative
+  sits beside it at the same size, outlined (`.cc-btn-secondary`); smaller
+  actions on an item are `.cc-btn-outline`. Status that the button already carries is
   not shown separately (principle 3).
 - Prose does not repeat what a control already says (principle 3).
 - Info icons are a last resort. Before adding one, ask whether the page
@@ -235,17 +309,14 @@ even an empty slot (technical-plan.md D75).
 ```
 Your experience already fits climate work. Find out where.
 
-Explore the climate fields that could most use your skills, pick the ones
-that interest you, and get searches to run on job boards.
+Explore the climate fields that could most use your skills, pick the roles
+that interest you, and get searches to run on LinkedIn.
 ```
 
 ## Open questions
 
-- Where secondary actions sit on a screen, and how they are styled relative
-  to the primary one.
 - When a label is enough and when a full sentence is needed.
 - What the product calls the model's work (the log lines, the pending
   screen) and how much of it the reader should see.
-- How Highlights should be shown: the STAR framing is under review.
 - Which of these principles are general enough to move to a portable,
   project-independent set.

@@ -31,7 +31,7 @@ describe("profileSummary", () => {
     expect(Object.keys(summary)).toEqual([
       "preferences",
       "skills",
-      "highlights",
+      "experience",
       "selectedRoles",
       "searches",
     ]);
@@ -46,20 +46,9 @@ describe("profileSummary", () => {
   it("summarises the data-scientist fixture", () => {
     const summary = profileSummary(load("data-scientist.md"));
 
-    expect(summary.preferences.items.map((p) => p.label)).toEqual([
-      "Climate interests",
-      "Openness to retraining",
-      "Location",
-      "Work mode",
-      "Seniority",
+    expect(summary.preferences.items).toEqual([
+      { label: "Climate interests", value: "grid and storage, carbon markets integrity, methane monitoring" },
     ]);
-    const interests = summary.preferences.items[0];
-    expect(interests.value).toBe("grid and storage, carbon markets integrity, methane monitoring");
-    expect(interests.source).toBe("inferred");
-    expect(interests.sourceText).toBe("Inferred from your experience");
-    const location = summary.preferences.items.find((p) => p.label === "Location");
-    expect(location).toMatchObject({ value: "San Francisco Bay Area", source: "stated" });
-    expect(location?.sourceText).toBe("You said this");
 
     // One list, no mark for inferred skills; the removed one is last and flagged (D53).
     expect(summary.skills.heading).toBe("Skills");
@@ -75,7 +64,7 @@ describe("profileSummary", () => {
       { name: "deep learning research", excluded: true },
     ]);
 
-    expect(summary.highlights.items[0]).toEqual({
+    expect(summary.experience.items[0]).toEqual({
       title: "Causal measurement platform for marketplace pricing",
       excluded: false,
     });
@@ -106,26 +95,26 @@ describe("profileSummary", () => {
       expect(search.query.trim()).not.toBe("");
     }
     // Years are never shown (technical-plan.md D57).
-    expect(summary.highlights.items.every((h) => !("years" in h))).toBe(true);
+    expect(summary.experience.items.every((h) => !("years" in h))).toBe(true);
     expectNoRawIds(summary);
   });
 
-  it("flags excluded highlights and keeps them listed", () => {
+  it("flags excluded experience and keeps it listed", () => {
     const profile = load("data-scientist.md");
     profile.cards[1] = { ...profile.cards[1], excluded: true };
-    const items = profileSummary(profile).highlights.items;
+    const items = profileSummary(profile).experience.items;
     expect(items).toHaveLength(profile.cards.length);
     expect(items.map((h) => h.excluded)).toEqual([false, true, false]);
   });
 
-  it("shows other preferences under their own label and open-to-suggestions plainly", () => {
+  it("shows climate interests as written and other preferences under their own label", () => {
     const profile = emptyProfile();
-    profile.preferences.climateInterests = { values: ["open to suggestions"], source: "stated" };
-    profile.preferences.other.push({ key: "Salary floor", value: "90k", source: "stated" });
+    profile.preferences.climateInterests = ["Energy", "Transportation"];
+    profile.preferences.other.push({ key: "Salary floor", value: "90k" });
     const items = profileSummary(profile).preferences.items;
     expect(items).toEqual([
-      { label: "Climate interests", value: "Open to suggestions", source: "stated", sourceText: "You said this" },
-      { label: "Salary floor", value: "90k", source: "stated", sourceText: "You said this" },
+      { label: "Climate interests", value: "Energy, Transportation" },
+      { label: "Salary floor", value: "90k" },
     ]);
   });
 });

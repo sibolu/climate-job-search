@@ -22,7 +22,7 @@ See [Climate Career Exploration Tool - Appendices](https://docs.google.com/docum
 Three stages within discovery:
 
 1. **Field and role discovery.** Given the user's resume and conversational input, have an LLM identify and describe climate fields and roles that use those skills. Must generalize across skill types, not just technical ones. Examples: videography, web design, and in my case machine learning and causal inference.  
-   1. Help the user capture a few concrete experiences as editable plain-text cards: situation, actions, results, and possible skills demonstrated. The user confirms or corrects those interpretations.  
+   1. Help the user capture a few concrete experiences as editable plain-text cards: a title, lines from their resume in their own words, and possible skills demonstrated. The user confirms or corrects those interpretations.  
    2. Also establish key preferences: location, seniority, appetite for retraining, areas of climate interest. Ask progressively rather than making the user complete a long form before seeing value.
 
 2. **Exploration and concretization.** Help the user explore those fields and narrow to promising roles. Output should be concrete job titles and companies, including example job posts and profiles sourced from publicly available websites. As terms of use prevent AI access, guide the user to explore LinkedIn Profiles with companies and/ or job titles.

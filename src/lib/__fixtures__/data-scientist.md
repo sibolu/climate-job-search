@@ -2,35 +2,33 @@
 
 ## Preferences
 
-- **Location:** San Francisco Bay Area
-- **Work mode:** hybrid
-- **Seniority:** staff or senior; 9 years post-PhD
-- **Retraining appetite:** high for domain knowledge, none for a new degree
-- **Climate interests:** grid and storage, carbon markets integrity, methane monitoring (inferred)
+- **Climate interests:** grid and storage, carbon markets integrity, methane monitoring
 
 ## Experience Cards
 
 ### C1: Causal measurement platform for marketplace pricing
 - **Years:** 2022–2025
-- **Situation:** Staff data scientist at a two-sided marketplace where pricing experiments were confounded by seller behavior.
-- **Actions:** Designed switchback and cluster-randomized experiments, built a causal-inference library (doubly robust estimators, synthetic controls) used by six teams, reviewed experiment designs company-wide.
-- **Results:** Pricing decisions moved to the platform; a synthetic-control study on a fee change avoided a 4% GMV loss that the naive analysis had missed.
+- **Highlights:**
+  - I designed switchback and cluster-randomized experiments to handle the interference
+  - built an internal causal-inference library — doubly robust estimators, synthetic controls, sensitivity analysis — that six teams now use
+  - A synthetic-control study on a proposed fee change caught a 4% GMV loss that the original difference-in-means analysis had scored as neutral, and the change was pulled.
 - **Skills:** causal inference, experiment design, Python, statistical modeling, technical leadership
 - **Excluded:** no
 
 ### C2: Demand forecasting models in production
 - **Years:** 2020–2022
-- **Situation:** Forecasting team serving operations and finance.
-- **Actions:** Built hierarchical time-series forecasts, owned the feature pipeline and the monitoring dashboards, migrated training to a scheduled batch system.
-- **Results:** Forecast error down 22% year over year; models ran unattended for 18 months.
+- **Highlights:**
+  - Built hierarchical time-series forecasts reconciled across region and category, owned the feature pipeline and the monitoring dashboards
+  - Forecast error down 22% year over year.
+  - The models have run unattended for 18 months since.
 - **Skills:** time-series forecasting, MLOps, SQL, data pipelines
 - **Excluded:** no
 
 ### C3: PhD in economics on program evaluation
 - **Years:** 2014–2020
-- **Situation:** Dissertation on the effect of an energy-efficiency subsidy using administrative data.
-- **Actions:** Difference-in-differences and regression discontinuity designs on a large panel; published two papers.
-- **Results:** One paper cited in a state regulatory filing.
+- **Highlights:**
+  - Dissertation on the effect of a state residential energy-efficiency subsidy
+  - Two published papers; one was cited in a state regulatory filing on program cost-effectiveness.
 - **Skills:** econometrics, program evaluation, policy analysis, academic writing
 - **Excluded:** no
 

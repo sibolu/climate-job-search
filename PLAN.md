@@ -16,6 +16,15 @@ in each phase's table. Every phase also starts with your kickoff prompt
 
 ## Waiting on you
 
+- **Phase 2k (straight to climate roles), now, G2k.1:** built on `phase-2k`,
+  PR into `dev` open. Claude walked every screen in a browser at laptop and
+  phone width on a fictional resume (2026-12-17). Next: try it on your own
+  resume, run `/code-review` in a fresh session, merge, then open the dev
+  site on a real phone. Testers start from scratch
+  after the release, so tell them when it ships.
+- **Phase 2l (a UX research agent), not urgent:** needs a working session
+  with you before anything is built.
+
 - **Phase 2d (the demo on 2026-12-01), now, G2d.3:** the demo is live at
   `https://climate-job-search.vercel.app`; 2d.3 and G2d.1 are done, and
   PR #7 merged on 2026-11-26. If you changed Vercel's production branch,
@@ -101,7 +110,9 @@ environments, D75) was planned on 2026-11-30 once fellows were using
 `main`; later phases branch from `dev` and merge into it. Phase 2j (agent
 browser runs against dev from a cloud session) was noted on 2026-12-03 and
 starts after Phase 2c, when expected outputs for test resumes can be
-written.
+written. Phase 2k (straight to climate roles, from the first testers and a UX
+consultation) was planned and built on 2026-12-17. Phase 2l (a UX research
+agent) was noted the same day and starts with a session with the user.
 
 ### Phase 0 — Foundations `[DONE]`
 
@@ -549,6 +560,7 @@ content.
 | 2f.5 | Judge calibration. You label a sample of discovery and search outputs with the rubric; agreement between judge and labels is measured; the rubric is revised until agreement clears the threshold set in the spec | **`YOU`** label; Claude (Fable) revises | Agreement figure recorded in `docs/eval-spec.md` | `[TO SPEC]` |
 | 2f.6 | Batch mode in `llm.ts` for the runner (Message Batches, half price, no streaming), reachable only from the runner | Claude (Opus) | A corpus run completes through batches at the logged cost | `[TO SPEC]` |
 | 2f.7 | Baseline run: the memory arm over the corpus, step level and end to end, scored; numbers and cost in `docs/technical-plan.md` §6 | Claude (Opus) | The baseline table is the first entry in `docs/eval-spec.md` results | `[TO SPEC]` |
+| 2f.8 | Golden resumes in `pnpm test`. A fixed set of 5–8 fictional resumes from the 2f.3 corpus, each committed with its expected outputs (areas of expertise per card, fields, roles) and its recorded model responses from a 2f.2 run. A vitest suite replays the recordings through the real lib code (`cards.ts` verbatim matching, the discover validator, `profile.ts`), with no API call, and asserts each resume still produces its expected outputs, so a code change that breaks them fails `pnpm test`. Re-recording is an explicit command whose diff you review; a prompt change is judged by the eval, not by this suite. Widens the "unit tests cover pure logic only" rule in CLAUDE.md to replayed recordings; decision appended. Shares expected outputs with 2j.1 rather than writing a second set | Claude (Opus); **`YOU`** review the expected outputs | `pnpm test` runs the golden suite offline in under 10s; a deliberate break in `verbatimSlice` or the discover validator fails it | `[TO SPEC]` |
 | G2f | Review the baseline and the spec | **`YOU`** | Spec and thresholds approved | `[TO SPEC]` |
 
 ### Phase 2g — Arm comparison `[TO SPEC]`
@@ -688,6 +700,36 @@ in this phase.
 | 2j.3 | The cloud environment, in claude.ai: personal, not shared (its variables are readable by everyone who uses it); network access Limited, with the dev domain under Allowed domains; a dev access code (`codes:add --cap 5` against dev) as an environment variable. Dev stays behind Vercel Authentication (decisions.md 2026-12-03-default-3), so this step also decides how the cloud browser gets past it (candidate: Vercel's Protection Bypass for Automation), recorded as a decision | **`YOU`**, with Claude giving the clicks one screen at a time | A cloud session reaches the dev gate and a dev code enters | `[TODO]` |
 | 2j.4 | `/ux-review` gains a dev-URL mode: runs against the dev domain with the 2j.1 test data instead of a `userdata/` resume, and compares what each screen shows with the expected outputs. Report only, as now | Claude (Opus) | One cloud run writes `docs/ux-review-<date>.md` | `[TODO]` |
 | G2j | Run `/ux-review` against dev from a cloud session and review the report | **`YOU`** | Report reviewed; the run cost recorded here | `[TODO]` |
+
+### Phase 2k — Straight to climate roles `[IN PROGRESS]`
+
+From a UX consultation and the first testers, agreed 2026-12-17. **In plain
+terms:** a person pastes a resume, picks climate areas and goes straight to
+climate roles; checking what was read is optional, and shows their own words.
+Decisions: 2026-12-17-default-1 to -6. One session, one branch, no
+front-end / backend split, at the user's request.
+
+| Step | What | Who | Done when | Status |
+|---|---|---|---|---|
+| 2k.1 | Format and flow. Cards hold verbatim resume lines and inferred skills, no STAR; no notes box; nothing inferred about what the person wants (`elicit` deleted); a removed skill reaches no prompt; `SESSION_VERSION` 2. Resume page: areas and two buttons, main one reads and finds roles in one run. "Highlights" becomes "Skills & experience". Hover, focus, contrast, touch and phone layout. Docs: `user-experience.md`, design-language 8 and 15–19 | Claude (Fable), tests by Claude (Opus) | `pnpm test`, `pnpm lint`, `pnpm build` pass; `try:cards` and `try:discover` pass on the fixture resumes | `[DONE]` |
+| G2k.1 | Try it on your own resume on this machine; `/code-review` in a fresh session; merge the PR into `dev`; then open the dev site on your phone | **`YOU`**; Claude (Opus) reviews and fixes | Merged | `[TODO]` |
+
+### Phase 2l — A UX research agent `[TO SPEC: with you]`
+
+Asked for by the user on 2026-12-17. **In plain terms:** as the alpha grows,
+an agent helps run user research: prepares sessions, gathers what people say
+and do, and turns it into findings that `docs/user-experience.md` can use.
+It starts with a working session with the user; nothing is built before it.
+
+To settle in that session: what it does and does not do (draft interview
+guides, summarise notes, spot patterns, propose changes); what it reads, and
+how testers consent, given that no user data is kept server-side; how it
+asks for what worked as well as what did not; how many people make a
+finding; where findings live.
+
+| Step | What | Who | Done when | Status |
+|---|---|---|---|---|
+| 2l.1 | Working session: answer the questions above | **`YOU`** with Claude (Fable) | This phase has steps | `[TODO]` |
 
 ### Phase 3 — Evaluation and pilot readiness `[TODO]`
 

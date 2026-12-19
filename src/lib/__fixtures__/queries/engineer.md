@@ -2,27 +2,25 @@
 
 ## Preferences
 
-- **Location:** Denver, CO
-- **Work mode:** hybrid
-- **Seniority:** senior; 8 years as a mechanical engineer
-- **Retraining appetite:** short courses yes, not a PE license or a new degree
 - **Climate interests:** building electrification, heat pumps, grid flexibility
 
 ## Experience Cards
 
 ### C1: HVAC controls retrofits for a commercial portfolio
 - **Years:**
-- **Situation:** Mechanical engineer at a building-controls integrator serving office and lab campuses.
-- **Actions:** Sized and specified heat-recovery and VRF systems, wrote sequences of operations, commissioned controls, and modeled loads in EnergyPlus.
-- **Results:** Portfolio-wide 18% HVAC energy reduction; two projects won utility incentive funding.
+- **Highlights:**
+  - Sized and specified heat-recovery and VRF systems, wrote sequences of operations, commissioned controls
+  - Modeled loads in EnergyPlus
+  - Portfolio-wide 18% HVAC energy reduction; two projects won utility incentive funding
 - **Skills:** HVAC design, controls commissioning, energy modeling, sequences of operations
 - **Excluded:** no
 
 ### C2: Product engineering for rooftop units
 - **Years:**
-- **Situation:** Product engineer at an HVAC manufacturer.
-- **Actions:** Ran thermal tests, owned the refrigerant-circuit design for a low-GWP product line, and wrote the test plans the certification lab used.
-- **Results:** Product line certified a quarter early; warranty claims fell by a third.
+- **Highlights:**
+  - Owned the refrigerant-circuit design for a low-GWP product line
+  - Wrote the test plans the certification lab used
+  - Product line certified a quarter early; warranty claims fell by a third
 - **Skills:** thermal testing, refrigerant systems, DFMEA, test planning
 - **Excluded:** no
 

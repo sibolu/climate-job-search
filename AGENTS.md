@@ -31,6 +31,9 @@ agreement: how phases are run, who does what, and what each turn may cost.
   that commit its rule is written where the work happens: CLAUDE.md for a
   rule a module enforces, the technical plan for architecture and UI, the
   phase in PLAN.md for something only that phase needs.
+- [docs/user-experience.md](docs/user-experience.md): for each page, the one
+  action we want people to take, why it is worth it to them, and what
+  testers liked and disliked. Read a page's section before changing it.
 - [docs/data-flow.html](docs/data-flow.html): the data-flow diagrams, one box
   per API call. Update it when a call, a profile-writing click, a data store
   or a source of ground truth is added or removed.
@@ -56,7 +59,7 @@ sit beside the file they cover and go with it.
 
 - **front-end:** `src/components/**`, `src/app/**` except `src/app/api/**`,
   `src/lib/screens.ts`, `src/lib/profile-summary.ts`,
-  `docs/design-language.md`.
+  `docs/design-language.md`, `docs/user-experience.md`.
 - **backend:** the rest of `src/lib/**`, `src/app/api/**`, `src/proxy.ts`,
   `supabase/**`, `data/**`, `scripts/**`, `evals/**`, `docs/research/**`,
   `docs/data-flow.html`, `docs/deploy.md`.
@@ -176,7 +179,7 @@ Set by measurement (D28), not taste. Cost per MTok: Fable $10/$50, Opus
 $5/$25, Sonnet 5 $2/$10 — a Fable worker has to be earning its 2× over Opus.
 
 - **Fable** orchestrates and owns the steps where prompt quality *is* the
-  product: the `profile.md` schema, elicitation, discovery, exploration,
+  product: the `profile.md` schema, discovery, exploration,
   query generation and revision, reference-collection consolidation,
   evaluation (3.1), and integration. Nothing else.
 - **Opus** does the coding and **every gate review**: scaffold, wrappers,
@@ -209,6 +212,16 @@ turn, and a worker's cost grows with the square of how long it runs.
   CLAUDE.md, "Looking at the UI") is never used for routine verification:
   every snapshot and screenshot is re-billed on each later turn. Only run it
   when the user explicitly asks, in that session or in the kickoff prompt.
+
+## User feedback and UX changes
+
+- **Ask for the positive too.** When the user brings feedback or testing
+  notes, ask what worked and what people liked before planning changes.
+  Feedback and attention lean negative; without the other half, good things
+  get redesigned away. Record both in `docs/user-experience.md`.
+- **Two things need the user's yes before they are built:** a departure from
+  expected web or mobile behaviour, and any input the product cannot act on
+  yet (design-language.md 15 and 17).
 
 ## Reporting
 

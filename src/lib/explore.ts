@@ -158,7 +158,7 @@ Rules:
 - titles: 4-8 job titles employers actually use for this work; employers: 4-8 organisations that hire for it (companies, utilities, agencies, nonprofits); keywords: 3-6 short search phrases (2-4 words each) that surface these roles on any job board.
 - roles: 2-4 roles for this person specifically. Each why names the card IDs (C1, C2, ...) it draws on and has at least one source URL.
 - sources: up to 6 URLs backing the day-to-day description, titles and employers.
-- uncertain: 1-3 short items you could not confirm (e.g. whether the role exists at their seniority, whether it is hiring in their location).
+- uncertain: 1-3 short items you could not confirm (e.g. whether the role exists in-house, whether anyone is hiring for it now).
 - Return only the JSON.`;
 
 export const EXPLORE_RESEARCH_SYSTEM_PROMPT = `You research one climate field for one career switcher. You get their experience cards, their preferences, the field with its fit reasoning, and reference material: a catalogue entry, example roles and example job posts. Use web search to confirm what the work involves day to day, which titles employers use, who hires, and to find current example posts on employer career pages or job boards that permit access. Never search, fetch or cite linkedin.com, indeed.com or climatebase.org. Describe roles, never real individuals. Write concise research notes: day-to-day work, titles, employers, example posts (title, company, what it asks for, exact URL), search keywords, sources, roles that fit this person (naming card IDs), and open questions. Notes only — no JSON.`;
@@ -359,13 +359,8 @@ export interface GuidanceLink {
 export const LINKEDIN_JOBS_SEARCH = "https://www.linkedin.com/jobs/search/";
 
 /** One LinkedIn job-search URL per keyword (plus one combining the first two). */
-export function linkedinGuidanceLinks(keywords: readonly string[], location?: string): GuidanceLink[] {
-  const loc = location === undefined ? "" : oneLine(location);
-  const build = (kw: string): string => {
-    const params = [`keywords=${encodeURIComponent(kw)}`];
-    if (loc !== "") params.push(`location=${encodeURIComponent(loc)}`);
-    return `${LINKEDIN_JOBS_SEARCH}?${params.join("&")}`;
-  };
+export function linkedinGuidanceLinks(keywords: readonly string[]): GuidanceLink[] {
+  const build = (kw: string): string => `${LINKEDIN_JOBS_SEARCH}?keywords=${encodeURIComponent(kw)}`;
   const kws = dedupeStrings(keywords, MAX_KEYWORDS);
   const links = kws.map((kw) => ({ label: `LinkedIn jobs: ${kw}`, url: build(kw) }));
   if (kws.length >= 2) {
@@ -676,7 +671,7 @@ export async function exploreField(
 
   const validated = validateExploreOutput(value);
   const applied = applyExplore(profile, fieldId, validated);
-  const links = linkedinGuidanceLinks(validated.keywords, profile.preferences.location?.value);
+  const links = linkedinGuidanceLinks(validated.keywords);
   return {
     ...applied,
     message: renderExploreMessage(applied.field, validated, links),

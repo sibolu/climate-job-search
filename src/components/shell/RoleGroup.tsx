@@ -3,7 +3,7 @@
 /**
  * One field on the Roles screen (technical-plan.md D50, D57): the field name,
  * one row with the fit label, the move label and a "Based on" disclosure (the
- * highlights the field cites, each with its evidence line), then the
+ * experiences the field cites, each with its evidence line), then the
  * two-sentence summary and any "Not sure yet" line. The roles are the rows
  * the person ticks.
  */
@@ -27,9 +27,9 @@ export default function RoleGroup({ group, onRole }: RoleGroupProps) {
   return (
     <section className="cc-role-group" aria-labelledby={headingId}>
       <header className="cc-role-group-head">
-        <h3 id={headingId} className="cc-role-group-name">
+        <h2 id={headingId} className="cc-role-group-name">
           {field.name}
-        </h3>
+        </h2>
         <div className="cc-role-group-meta">
           {group.fitLabel ? <span className="cc-fit-label">{group.fitLabel}</span> : null}
           {group.moveLabel ? <span>{group.moveLabel}</span> : null}

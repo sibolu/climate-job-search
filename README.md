@@ -14,14 +14,13 @@ an alpha, being piloted with a small group of fellows.
 
 ## What it does
 
-1. **Paste your resume or a short bio.** It becomes a handful of editable
-   experience cards (situation, what you did, results) and a short list of
-   your areas of expertise. You correct anything it got wrong and exclude
-   anything you do not want used.
-2. **Answer two questions** about your climate interests and your appetite
-   for retraining, by clicking an answer.
+1. **Paste your resume or a short bio**, and pick the climate areas that
+   interest you if you like.
+2. **Go straight to climate roles**, or first review what was read: your
+   skills, and each experience in your own resume's words. Edit or leave out
+   anything that is off, now or later.
 3. **See climate fields and the roles in them that fit.** Each field says
-   which of your highlights it draws on, whether it is a sector move, an
+   which of your experiences it draws on, whether it is a sector move, an
    adjacent role or a retraining move, and what is uncertain. Each role
    says why it fits and names example companies.
 4. **Tick the roles you want** and get one LinkedIn search per role, with
